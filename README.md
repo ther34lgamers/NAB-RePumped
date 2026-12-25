@@ -1,0 +1,63 @@
+# NAB RePumped - Release #3 of the EpicFail Collection
+
+Nerf Arena Blast (1999) on OldUnreal's Unreal Tournament 469e engine, for Windows, Linux, macOS and Android. The maps, characters, weapons and game modes are the original ones, read from your own copy; the original's game code runs on the newer engine with its own additions intact. By the real gamers.
+
+You need your own copy of Nerf Arena Blast. Nothing of the original is in this repository or in any download, and nothing of OldUnreal's either: they don't allow redistributing their patch, so the first start downloads it straight from OldUnreal's GitHub page, checks it against a pinned SHA-256 and sets it up. That needs an internet connection, once.
+
+## Downloads
+
+On the Releases page; `RELEASE_NOTES.md` has the notes of the latest release.
+
+* **Windows:** `NerfArenaBlast-RePumped-<date>-<version>-windows-x86.zip`
+* **Linux:** `NerfArenaBlast-RePumped-<date>-<version>-linux-amd64.zip` and `-linux-arm64.zip`, or the same as `.AppImage`
+* **macOS:** `NerfArenaBlast-RePumped-<version>-macos.dmg` (Apple silicon and Intel)
+* **Android:** `NAB-RePumped-<version>-android-arm64-x86_64.apk` (64-bit ARM, and Intel or AMD Chromebooks; a pre-release)
+
+## What it adds
+
+* Native 64-bit builds for Linux x86-64 and ARM64, the 32-bit engine on current Windows, a Mac app, and an Android app with touch controls, rumble and gamepad support.
+* **Renderers** (Options > General > Renderer): a patched XOpenGL (better lightmaps, 8x anisotropic filtering, relief and reflections from normal maps), **XOpenGL EX** (per-pixel lighting of characters and weapons), OpenGL, Vulkan, and the original software renderer, ported to every platform. On Android, GPU renderers made for the app (NabGpuDrv, AXOpenGLDrv).
+* Any resolution, windowed or full screen, and an Options > Graphics tab with light intensity, anti-aliasing and separate menu and HUD scaling (the original draws both at a fixed pixel size).
+* Gamepads with rumble, and mouse and keyboard, on every platform.
+* CD music from your own Ogg rips (`CDTrack01.ogg` ...).
+* Optional materials: relief and reflections made from the original's textures on your computer (`MATERIALS.md`).
+
+## Installing
+
+### Windows
+
+Extract the zip somewhere writable (not `Program Files`) and run `Nerf Arena Blast.exe`. The first start asks for your Nerf Arena Blast folder (the one with `System`, `Maps`, `Sounds`, `Textures` and `Help`, and `Music` if yours has one), downloads OldUnreal's 469e patch (about 101 MB) and installs it, with our files, into a `RePumped` folder inside your game folder. The original's files are only read.
+
+### Linux
+
+Needs a few things from your distribution (Debian and Ubuntu names):
+
+```
+sudo apt install libsdl2-2.0-0 libopenal1 curl bzip2
+```
+
+Extract the zip and run `NerfArenaBlast.sh` (or double-click `Nerf Arena Blast.desktop`), or make the AppImage executable and run that. The first start asks for your Nerf Arena Blast folder (only read, and remembered), downloads OldUnreal's 469e patch (about 72 MB) and sets it up. `--game-dir=DIR`, `--choose-game-dir` and `--where` work as on the other ports.
+
+### macOS
+
+macOS 11 or newer, Apple silicon or Intel. Open the disk image and drag "Nerf Arena Blast" to Applications (or anywhere). The app isn't notarized, so the first time macOS refuses to open it: System Settings > Privacy & Security, scroll down to "Nerf Arena Blast", **Open Anyway**. That's once.
+
+The first start downloads OldUnreal's 469e patch for macOS (about 94 MB), builds the game's app from it in `~/Library/Application Support/NAB RePumped Engine` and signs it there, in a window with a progress bar. It then asks for your NAB folder (not if it sits beside the app, named `Nerf Arena Blast`) and only reads it. Settings, saves and logs are in `~/Library/Application Support/NAB RePumped`; `open -a "Nerf Arena Blast" --args --choose-game-dir` asks for the folder again.
+
+### Android
+
+Android 10 or newer on 64-bit ARM, or an Intel or AMD Chromebook; OpenGL ES 3 for the GPU renderers. Install the APK, copy the original's `System`, `Maps`, `Sounds`, `Textures` and `Help` folders (and `Music`) to the device (by default `/sdcard/NerfArenaBlast`), start the app and point it at the folder (**Choose folder...**; it asks for "All files access" so it can read it). The engine comes with the app.
+
+### Updating
+
+Extract a newer zip over the old one, drag the newer app over the old one, or install the newer APK over the app. Settings and saves stay.
+
+## Building and docs
+
+* `BUILD.md`: every package from a fresh clone, with one command.
+* `MATERIALS.md`: normal maps and reflections from your own textures, and where they go.
+* `docs/RENDERERS.md`: the renderers the packages carry.
+
+## Licences
+
+The port's own work is under `LICENSE` (noncommercial, attribution). OldUnreal's patch keeps its own terms; its notices arrive with the download. The renderer and engine sources we build carry their own licenses, which travel with them. No game content belongs in this repository, ever: not the original's files, and not anything made from them.

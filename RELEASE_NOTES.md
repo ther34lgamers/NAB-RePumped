@@ -1,0 +1,59 @@
+## Requirements
+
+- Your own **Nerf Arena Blast** (a retail CD install or the community pack): its System, Maps, Sounds, Textures and Help folders, and Music if you have one. No download contains game files or any of OldUnreal's files: the first start downloads OldUnreal's 469e patch from OldUnreal (an internet connection, once).
+- **Windows:** Windows 10 or 11 (the 32-bit engine runs on 64-bit Windows); the game folder must be writable (not under `Program Files`).
+- **Linux x86-64:** glibc 2.14 or newer, SDL2 and OpenAL (Debian/Ubuntu: `sudo apt install libsdl2-2.0-0 libopenal1`), and for the first start curl or wget, tar and bzip2.
+- **Linux ARM64** (for example Raspberry Pi 4/5 or ARM laptops): glibc 2.17 or newer, SDL2 and OpenAL, and the same tools for the first start.
+- Optional: the separate **Nerf-Materials** pack for materials (relief and reflections); without it they are off.
+- **macOS:** macOS 11 or newer on Apple silicon or Intel, an internet connection for the first start, and your Nerf Arena Blast folder (System, Maps, Textures, Sounds, and Music if it has one; the installed game or a community pack, copied from a PC).
+
+## Installation
+
+### Windows
+
+1. Download the Windows zip of this release.
+2. Extract the zip anywhere writable and start `Nerf Arena Blast.exe`.
+3. Follow the steps in the window; it needs an internet connection once. Later starts go straight into the game. The zip's `README.txt` has the details.
+
+### Linux
+
+1. Download the zip or the AppImage for your CPU.
+2. Extract the zip (or make the AppImage executable) and start it.
+3. Follow the steps in the window (or the terminal); it needs an internet connection once. The AppImage without FUSE: `--appimage-extract-and-run`. The zip's `README.txt` has the details.
+
+### macOS
+
+1. Download the disk image (`-macos.dmg`), open it and drag "Nerf Arena Blast" to Applications (or anywhere).
+2. The first time, macOS says it cannot check the app for malicious software (it is not signed by a registered Apple developer): open System Settings > Privacy & Security, scroll to the message about "Nerf Arena Blast" and click "Open Anyway".
+3. At the first start the app sets the game's engine up, once, in a window that shows each step: it needs an internet connection.
+4. Then it asks for your Nerf Arena Blast folder (System, Maps, Textures, Sounds, and Music if it has one; the installed game or a community pack, copied from a PC), unless that folder is beside the app, named "Nerf Arena Blast". The folder is only read. For the Nerf-Materials pack's relief and reflections, copy that pack's System files into `~/Library/Application Support/NAB RePumped/System`.
+
+The disk image's `README.txt` has the details; `open -a "Nerf Arena Blast" --args --choose-game-dir` asks for the game folder again.
+
+### Android
+
+Install NAB-RePumped-v0.1.10-android-arm64-x86_64.apk (over an older version: settings are kept).
+Copy your game's System, Maps, Sounds, Textures (and Music) folders to the device, for example to /sdcard/NerfArenaBlast.
+Open NAB RePumped: tap Grant "All files access", enter the folder if it is not /sdcard/NerfArenaBlast, tap Save location and check data (it should say READY), then Play.
+Optional, for the larger textures: copy Nerf-Materials' System folder into the game folder, then unpack NAB-RePumped-4x-20261202-android.zip there, so that all their files land in its System folder. To remove the larger textures, delete System/NabHD_*.u and System/NabHD.txt.
+On an Intel or AMD Chromebook (also ARM ones): turn on Android apps, copy the folder into Play files in the Files app (Android sees it as /sdcard), turn on Settings > About ChromeOS > Developers > Linux development environment > Develop Android apps > Enable ADB debugging, and install the APK from the Linux terminal with adb install <apk>.
+
+Later starts go straight into the game; the setup screen comes back after a crash, and with a long press on the app icon > Setup. The renderer and the resolution are in Options > General.
+
+
+## Known issues
+
+- **The Mac app was tested on one Mac,** an M1 with macOS 27, natively (arm64), not on an Intel Mac or under Rosetta, nor on macOS 11 to 26. Its Cancel button and an update from one release to the next were not tried on a Mac. Reports are welcome.
+- The Mac app is signed ad hoc, not notarized: macOS asks once (step 2 above).
+- **The first start has not been run on a real Windows PC or on Linux ARM64 / 32-bit x86 hardware:** Windows was run under Wine, the Linux ARM64 and x86 packages are built the same way but were not started. The zenity and kdialog progress dialogs were not looked at (the terminal output was). Reports are welcome.
+- **The download from OldUnreal:** if their release page moves or changes a file, the first start stops at the checksum and says so; the package then needs an update.
+- **Intel and AMD Chromebooks have not been tried:** the x86-64 build was checked on Android's x86-64 emulator and on a PC (see Changes), not on a real Chromebook. Reports are welcome.
+- A preview release: tested on Linux, under Wine and on Android devices (a Lenovo tablet, a Retroid Pocket, a Xiaomi tablet and an NVIDIA SHIELD TV). Windows has not been tested on real hardware, nor its gamepad backend.
+- Pixel lighting was looked at in a few arenas on two Android devices, not in long matches; on the desktop it was checked in DS9 The Fallen and Unreal Tournament, which have the same library, not in NAB itself, and its Linux ARM64 and Windows libraries have not been run on real hardware.
+- XOpenGL on Linux ARM64 is untested on real hardware, so OpenGL is the default there.
+- Rumble on the 8BitDo Ultimate 2 over Bluetooth does not work yet.
+- Android is experimental: there is no on-screen keyboard yet (text fields such as the player name need a physical keyboard), and a real mouse's relative motion is untested.
+- No video playback: the retail game's Bink clips (intro, credits, championship win) are not shown.
+- CD music plays the map's own track in a loop; the retail game moved on through the CD's tracks.
+- 4 of the community pack's 706 maps do not load: they need packages the pack never had.
+- `WHATS_NEW.md` in every package has the full list.

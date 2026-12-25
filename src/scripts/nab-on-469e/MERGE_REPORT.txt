@@ -1,0 +1,47 @@
+Core/Registry.uc: 469-only (kept)
+Core/SimpleCommandlet.uc: deleted by NAB, 469 still has -> kept 469
+Engine/Actor.uc: CONFLICT x3
+Engine/Ammo.uc: CONFLICT x1
+Engine/ClipMarker.uc: deleted by NAB, 469 still has -> kept 469
+Engine/Console.uc: CONFLICT x2
+Engine/Decal.uc: deleted by NAB, 469 still has -> kept 469
+Engine/GameInfo.uc: CONFLICT x11
+Engine/HitPoint.uc: NAB-only (kept)
+Engine/Inventory.uc: CONFLICT x2
+Engine/MapList.uc: CONFLICT x2
+Engine/MessagingSpectator.uc: deleted by NAB, 469 still has -> kept 469
+Engine/Mutator.uc: CONFLICT x3
+Engine/Pawn.uc: CONFLICT x3
+Engine/PlayerPawn.uc: CONFLICT x27
+Engine/PointPickup.uc: NAB-only (kept)
+Engine/RenderIterator.uc: deleted by NAB, 469 still has -> kept 469
+Engine/SpawnNotify.uc: deleted by NAB, 469 still has -> kept 469
+Engine/Spectator.uc: CONFLICT x1
+Engine/StatLog.uc: CONFLICT x2
+Engine/SuitDeath.uc: NAB-only (kept)
+Engine/SuitGone.uc: NAB-only (kept)
+Engine/SuitHit.uc: NAB-only (kept)
+Engine/TimeDemo.uc: NAB-only (kept)
+Engine/TimeDemoInterpolationPoint.uc: NAB-only (kept)
+Engine/TriggeredBlinker.uc: NAB-only (kept)
+Engine/Weapon.uc: CONFLICT x1
+UWindow/UWindowConsoleClientWindow.uc: CONFLICT x3
+UWindow/UWindowEditBox.uc: CONFLICT x4
+UWindow/UWindowEditBoxHistory.uc: deleted by NAB, 469 still has -> kept 469
+UWindow/UWindowHTMLTextArea.uc: CONFLICT x1
+UWindow/UWindowRootWindow.uc: CONFLICT x2
+UWindow/UWindowWindow.uc: CONFLICT x3
+UBrowser/UBrowserEditFavoriteBox.uc: 469-only (kept)
+UBrowser/UBrowserEditFavoriteControl.uc: 469-only (kept)
+UBrowser/UBrowserMainClientWindow.uc: CONFLICT x2
+UBrowser/UBrowserMainWindow.uc: CONFLICT x2
+UBrowser/UBrowserNewFavoriteCW.uc: CONFLICT x1
+UBrowser/UBrowserOpenBar.uc: NAB-only (kept)
+UBrowser/UBrowserPlayerGrid.uc: CONFLICT x3
+UBrowser/UBrowserServerGrid.uc: CONFLICT x1
+UBrowser/UBrowserServerListWindow.uc: CONFLICT x5
+UBrowser/UBrowserServerPing.uc: CONFLICT x12
+UBrowser/UBrowserTypesGrid.uc: 469-only (kept)
+UBrowser/UBrowserTypesList.uc: 469-only (kept)
+UBrowser/UBrowserTypesMenu.uc: 469-only (kept)
+UBrowser/UBrowserUpdateServerLink.uc: CONFLICT x1

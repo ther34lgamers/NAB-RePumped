@@ -1,0 +1,1 @@
+class NerfEditControl extends UWindowEditControl;
