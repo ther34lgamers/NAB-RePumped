@@ -14,7 +14,13 @@
  *   2. starts RePumped\NAB-RePumped.exe (the OldUnreal 469e engine) in the Amateur Arena lobby and waits for it;
  *   3. starts it again when the player picked another renderer in Options > General (the menu saves the choice, sets
  *      [NabRePumped.Video] Relaunch=True and quits).
- * Extra command-line arguments are passed on to the engine (a map or URL replaces the lobby).
+ * Extra command-line arguments are passed on to the engine (a map or URL replaces the lobby), except the launcher's own:
+ *   --game-dir=<folder>     the player's Nerf Arena Blast folder, instead of asking
+ *   --prepare [--accept-download]     RecompLauncher's setup step (recomplauncher.json): steps "first start" and 1 without a window or a
+ *                           question, printing "progress 0.4 text" lines; then it ends. The engine is only downloaded with --accept-download.
+ * Under RecompLauncher (RECOMPLAUNCHER_DATA) nothing is written into the player's game folder or %LOCALAPPDATA%: the install is
+ * <data>\game (packaging/setup/ousetup.c links the player's files into it), and the player profiles, with the career progress and high
+ * scores, are <data>\profile\User469.ini, the same place as on Linux, which its backups and cloud saves copy.
  *
  * Build: clang-cl + lld-link with packaging/setup/ousetup.c (scripts/package-release.sh).
  */
@@ -26,6 +32,7 @@
 #define _UNICODE
 #endif
 #include <windows.h>
+#include <shellapi.h>
 #include <wchar.h>
 #include <string.h>
 #include "ousetup.h"
@@ -44,7 +51,8 @@ static BOOL Exists(const WCHAR* Dir, const WCHAR* Name)
 	WCHAR P[MAX_PATH]; Join(P, Dir, Name);
 	return GetFileAttributesW(P) != INVALID_FILE_ATTRIBUTES;
 }
-static int Fail(const WCHAR* Text) { MessageBoxW(NULL, Text, TITLE, MB_OK | MB_ICONEXCLAMATION); return 1; }
+static BOOL Preparing;            /* --prepare: messages are printed */
+static int Fail(const WCHAR* Text) { if (Preparing) { OuPrint(Text); return 1; } MessageBoxW(NULL, Text, TITLE, MB_OK | MB_ICONEXCLAMATION); return 1; }
 
 /* NAB's game types and mutators keep their settings in their own ini files (CTF.ini, KingOfTheHill.ini, the arena
  * mutators' inis, ...: config(<Name>) classes). The engine reads those from its own folder, not from System, so they are
@@ -196,8 +204,9 @@ static BOOL Patch(const WCHAR* Target, WCHAR* Err)
 	return TRUE;
 }
 
-/* The command line after the program name, as typed (passed on to the engine). */
-static const WCHAR* ExtraArgs(void)
+/* The command line after the program name, as typed (passed on to the engine), without the launcher's own arguments: the engine would
+ * take --game-dir=... for the map to start. */
+static const WCHAR* CommandTail(void)
 {
 	const WCHAR* C = GetCommandLineW();
 	if (*C == L'"') { C++; while (*C && *C != L'"') C++; if (*C) C++; }
@@ -206,17 +215,48 @@ static const WCHAR* ExtraArgs(void)
 	return C;
 }
 
+static BOOL OwnArg(const WCHAR* A) { return !wcsncmp(A, L"--game-dir=", 11) || !wcscmp(A, L"--prepare") || !wcscmp(A, L"--accept-download"); }
+static BOOL HasArg(const WCHAR* Name)
+{
+	int N = 0, I; BOOL Has = FALSE; WCHAR** A = CommandLineToArgvW(GetCommandLineW(), &N);
+	for (I = 1; A && I < N; I++) if (!wcscmp(A[I], Name)) Has = TRUE;
+	if (A) LocalFree(A);
+	return Has;
+}
+static const WCHAR* ExtraArgs(void)
+{
+	static WCHAR Out[4096]; WCHAR One[4096]; const WCHAR* C = CommandTail(); size_t O = 0;
+	while (*C)
+	{
+		const WCHAR* S = C; size_t N = 0; BOOL Q = FALSE;
+		for (; *C && (Q || (*C != L' ' && *C != L'\t')); C++) { if (*C == L'"') Q = !Q; else if (N < 4095) One[N++] = *C; }
+		One[N] = 0;
+		if (!OwnArg(One) && O + (size_t)(C - S) + 2 < 4096) { if (O) Out[O++] = L' '; wmemcpy(Out + O, S, C - S); O += C - S; }
+		while (*C == L' ' || *C == L'\t') C++;
+	}
+	Out[O] = 0;
+	return Out;
+}
+
 int WINAPI wWinMain(HINSTANCE Inst, HINSTANCE Prev, LPWSTR CmdLine, int Show)
 {
 	WCHAR Templ[MAX_PATH], Exe[MAX_PATH], Data[MAX_PATH], Cmd[4096], Flag[32];
+	WCHAR Rl[MAX_PATH], Done[MAX_PATH]; const WCHAR* UserArg = L"User469.ini";
+	static const WCHAR* const LinkDirs[] = { L"System", L"Maps", L"Sounds", L"Textures", L"Help", L"Music", NULL };
 	const WCHAR* Args = ExtraArgs();
 	OuGame G;
 	(void)Inst; (void)Prev; (void)CmdLine; (void)Show;
+	if (HasArg(L"--prepare"))
+	{
+		Preparing = TRUE; OuPlain(HasArg(L"--accept-download"));
+		if (!OuLauncherData(Rl)) return Fail(L"--prepare is RecompLauncher's setup step: it needs RECOMPLAUNCHER_DATA.");
+	}
 
 	/* the player's NAB folder, the engine downloaded into its RePumped\ folder, our files laid over it */
 	ZeroMemory(&G, sizeof(G));
 	G.AppName = TITLE; G.AppId = L"NAB-RePumped"; G.Engine = OuFind(L"469e-windows-x86"); G.EngineWhat = L"OldUnreal's Unreal Tournament patch 469e";
 	G.Map = MapEntry; G.OwnFolder = FALSE; G.IsGameFolder = IsGameFolder; G.GameHint = L"the one with System, Maps, Sounds, Textures and Help";
+	G.LinkDirs = LinkDirs; G.DoneFile = L"setup-done.txt";
 	G.PayloadDir = L"payload"; G.PayloadId = PORT_ID; G.Patch = Patch; G.StampFile = L"OldUnreal-port-setup.txt";
 	if (!G.Engine) return Fail(L"This program has no download for 469e.");
 	if (!OuEnsure(&G, Root)) return 1;
@@ -230,9 +270,22 @@ int WINAPI wWinMain(HINSTANCE Inst, HINSTANCE Prev, LPWSTR CmdLine, int Show)
 	CarryOverOldInstall();
 	Join(Ini, Sys, L"Nerf469.ini");
 	Join(UserIni, Sys, L"User469.ini");
+	if (OuLauncherData(Rl))
+	{
+		WCHAR Profile[MAX_PATH];
+		Join(Profile, Rl, L"profile"); OuMakeDirs(Profile); Join(UserIni, Profile, L"User469.ini");
+		UserArg = L"..\\..\\profile\\User469.ini";            /* (from <data>\game\RePumped; relative: the engine takes no quotes here) */
+	}
 	Join(Templ, Sys, L"RePumpedDefault.ini");
 	if (GetFileAttributesW(Ini) == INVALID_FILE_ATTRIBUTES && !CopyFileW(Templ, Ini, TRUE))
 		return Fail(L"Could not create the settings file RePumped\\Nerf469.ini.\n\nIs the game folder writable?");
+	if (Preparing)        /* the profile is made at the first start: RecompLauncher brings a cloud save back only where there is none yet */
+	{
+		Join(Done, Root, L"setup-done.txt");
+		if (GetFileAttributesW(Done) != INVALID_FILE_ATTRIBUTES) { OuPrint(L"progress 1 Already built"); return 0; }
+		if (!OuWriteText(Done, "Set up by RecompLauncher's setup step.")) return Fail(L"Could not write setup-done.txt (is the disk full?).");
+		OuPrint(L"progress 1 Ready"); return 0;
+	}
 	Join(Templ, Sys, L"RePumpedDefUser.ini");
 	if (GetFileAttributesW(UserIni) == INVALID_FILE_ATTRIBUTES && !CopyFileW(Templ, UserIni, TRUE))
 		return Fail(L"Could not create the settings file RePumped\\User469.ini.\n\nIs the game folder writable?");
@@ -244,7 +297,7 @@ int WINAPI wWinMain(HINSTANCE Inst, HINSTANCE Prev, LPWSTR CmdLine, int Show)
 	{
 		STARTUPINFOW Si; PROCESS_INFORMATION Pi;
 		WritePrivateProfileStringW(L"NabRePumped.Video", L"Relaunch", L"False", Ini);
-		_snwprintf(Cmd, 4096, L"\"%s\" %s ini=Nerf469.ini userini=User469.ini", Exe, *Args ? Args : L"RR-Amateur");
+		_snwprintf(Cmd, 4096, L"\"%s\" %s ini=Nerf469.ini userini=%s", Exe, *Args ? Args : L"RR-Amateur", UserArg);
 		Cmd[4095] = 0;
 		ZeroMemory(&Si, sizeof(Si)); Si.cb = sizeof(Si);
 		if (!CreateProcessW(Exe, Cmd, NULL, NULL, FALSE, 0, NULL, Sys, &Si, &Pi))

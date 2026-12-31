@@ -39,6 +39,14 @@ void OuUiClose(void);
 void OuUiPump(void);                          /* lets the window repaint and answer; the library calls it while it works */
 BOOL OuCancelled(void);                       /* the player pressed Cancel: every long call returns FALSE soon after */
 
+/* ---- RecompLauncher (recomplauncher.json). It names the one folder a game may write to in RECOMPLAUNCHER_DATA: with it set (and
+ * OuGame.LinkDirs), everything goes there and nothing into the player's game folder or %LOCALAPPDATA%: the engine into <data>\game, laid out
+ * like the game folder, with the player's files linked in (hard links; copies on another drive).
+ * OuPlain(TRUE) is its setup step: no window and no question; progress and errors are printed as the lines it reads ("progress 0.4 text"). */
+BOOL OuLauncherData(WCHAR* Out /* MAX_PATH */);
+void OuPlain(BOOL AcceptDownload);
+void OuPrint(const WCHAR* Line);              /* one line to the standard output, in UTF-8 */
+
 /* ---- messages (modal): Ask is Yes/No */
 void OuError(const WCHAR* Title, const WCHAR* Text);
 BOOL OuAsk(const WCHAR* Title, const WCHAR* Text);
@@ -92,6 +100,8 @@ typedef struct {
 	const WCHAR* PayloadDir;    /* our files, a folder beside the launcher (laid over the engine, replacing) */
 	const WCHAR* PayloadId;     /* tag and commit: a different one lays the payload and the patch again (no new download) */
 	BOOL (*Patch)(const WCHAR* Target, WCHAR* Err);   /* after the engine and the payload: the game's own changes; idempotent; may use OuUiProgress and OuRun */
+	const WCHAR* const* LinkDirs;     /* RecompLauncher: the game's folders to link into <data>\game (NULL-terminated); NULL: no such mode */
+	const WCHAR* DoneFile;      /* RecompLauncher: a file in the target the launcher writes when all is ready; removed here before anything changes */
 	const WCHAR* StampFile;     /* in the target: what was installed (readable by the player), e.g. L"OldUnreal-port-setup.txt" */
 } OuGame;
 BOOL OuEnsure(const OuGame* G, WCHAR* Target /* MAX_PATH */);

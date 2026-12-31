@@ -16,6 +16,8 @@
 #   ou_manifest <key>                  sets OU_FILE OU_SHA OU_SIZE OU_ENTRIES OU_URL; false when the key is unknown
 #   ou_have_tools                      checks curl or wget, tar, bzip2, sha256sum; prints what is missing
 #
+# With OU_PLAIN=1 (RecompLauncher's setup step) there is no window: every step prints "progress 0.4 text" lines, 0 to 1 over all the steps.
+#
 # Callers set OU_MANIFEST (default: oldunreal.manifest beside this file) and APP_NAME (the window title) first. Nothing here writes
 # outside the folders it is given.
 
@@ -28,7 +30,8 @@ OU_UI=none; OU_STEPS=0; OU_STEP=0; OU_STEP_TEXT=""; OU_LASTPCT=-1; OU_LASTLINE="
 ou_interactive() { [[ -t 2 ]]; }
 ou_ui_open() {
   OU_UI=none
-  if [[ "${OU_NO_GUI:-0}" != 1 && -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]] && command -v zenity >/dev/null 2>&1 && ! ou_interactive; then
+  if [[ "${OU_PLAIN:-0}" == 1 ]]; then OU_UI=plain
+  elif [[ "${OU_NO_GUI:-0}" != 1 && -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]] && command -v zenity >/dev/null 2>&1 && ! ou_interactive; then
     # zenity's --progress reads "NN" (percent) and "# text" lines from its standard input
     exec {OU_FD}> >(zenity --progress --title="${1:-$APP_NAME}" --text="Starting ..." --percentage=0 --no-cancel --width=480 2>/dev/null)
     OU_UI=zenity
@@ -38,11 +41,17 @@ ou_ui_open() {
 }
 ou_ui_steps() { OU_STEPS="$1"; OU_STEP=0; }
 _ou_label() { local l="$OU_STEP_TEXT"; [[ $OU_STEPS -gt 0 ]] && l="Step $OU_STEP of $OU_STEPS: $l"; printf '%s' "$l"; }
+_ou_plain() {   # <percent of the step> [detail]
+  local n=$(( ((OU_STEP - 1) * 100 + $1) * 10 / (OU_STEPS > 0 ? OU_STEPS : 1) ))
+  [[ $n -gt 999 ]] && n=999
+  printf 'progress 0.%03d %s%s\n' "$n" "$OU_STEP_TEXT" "${2:+ ($2)}"
+}
 ou_ui_step() {
   OU_STEP=$((OU_STEP + 1)); OU_STEP_TEXT="$1"; OU_LASTPCT=-1
   case "$OU_UI" in
     zenity) { echo "0"; echo "# $(_ou_label)"; } >&"$OU_FD" 2>/dev/null ;;
     tty) printf '\n%s\n' "$(_ou_label)" >&2 ;;
+    plain) _ou_plain 0 ;;
     *) echo "$(_ou_label)" >&2 ;;
   esac
 }
@@ -55,6 +64,7 @@ ou_ui_progress() {   # <percent> [detail]
       local n=$((pct * 30 / 100)) bar=""
       bar="$(printf '%*s' "$n" '' | tr ' ' '#')$(printf '%*s' $((30 - n)) '' | tr ' ' '.')"
       printf '\r  [%s] %3d%%  %s\033[K' "$bar" "$pct" "$detail" >&2 ;;
+    plain) [[ $pct -eq $OU_LASTPCT ]] || _ou_plain "$pct" "$detail" ;;
     *) [[ $pct -ne $OU_LASTPCT && $((pct % 10)) -eq 0 ]] && echo "  $pct% $detail" >&2 ;;
   esac
   OU_LASTPCT=$pct

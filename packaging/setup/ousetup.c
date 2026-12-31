@@ -27,7 +27,31 @@ static WCHAR gStepText[256];
 static volatile BOOL gCancelled;
 static HFONT gFont;
 
+static BOOL gPlain, gAccept;               /* RecompLauncher's setup step: lines instead of a window; the player ticked the download */
+
 BOOL OuCancelled(void) { return gCancelled; }
+
+BOOL OuLauncherData(WCHAR* Out)
+{
+	DWORD N = GetEnvironmentVariableW(L"RECOMPLAUNCHER_DATA", Out, MAX_PATH);
+	if (!N || N >= MAX_PATH) { Out[0] = 0; return FALSE; }
+	while (N > 3 && (Out[N - 1] == L'\\' || Out[N - 1] == L'/')) Out[--N] = 0;
+	return TRUE;
+}
+void OuPlain(BOOL AcceptDownload) { gPlain = TRUE; gAccept = AcceptDownload; }
+void OuPrint(const WCHAR* Line)
+{
+	char B[6000]; DWORD W; int N = WideCharToMultiByte(CP_UTF8, 0, Line, -1, B, sizeof(B) - 2, NULL, NULL); HANDLE H = GetStdHandle(STD_OUTPUT_HANDLE);
+	if (N < 1 || !H || H == INVALID_HANDLE_VALUE) return;
+	B[N - 1] = '\n'; WriteFile(H, B, N, &W, NULL);
+}
+static void PlainProgress(int Percent, const WCHAR* Detail)
+{
+	WCHAR B[600]; int N = ((gStepNo - 1) * 100 + Percent) * 10 / (gSteps > 0 ? gSteps : 1);      /* 0 to 1 over all the steps */
+	if (N < 0) N = 0; if (N > 999) N = 999;
+	wsprintfW(B, Detail && *Detail ? L"progress 0.%03d %s (%s)" : L"progress 0.%03d %s", N, gStepText, Detail);
+	OuPrint(B);
+}
 
 static LRESULT CALLBACK WndProc(HWND H, UINT M, WPARAM W, LPARAM L)
 {
@@ -53,6 +77,7 @@ void OuUiOpen(const WCHAR* Title)
 {
 	WNDCLASSW C; RECT R; int W = 520, H = 190, X, Y;
 	INITCOMMONCONTROLSEX Cc = { sizeof(Cc), ICC_PROGRESS_CLASS };
+	if (gPlain) return;
 	InitCommonControlsEx(&Cc);
 	ZeroMemory(&C, sizeof(C));
 	C.lpfnWndProc = WndProc; C.hInstance = GetModuleHandleW(NULL); C.lpszClassName = L"OuSetupWindow";
@@ -81,6 +106,7 @@ static void ShowStep(void)
 void OuUiStep(const WCHAR* Text)
 {
 	gStepNo++; lstrcpynW(gStepText, Text, 256);
+	if (gPlain) { PlainProgress(0, NULL); return; }
 	if (!gWnd) return;
 	ShowStep(); SetWindowTextW(gDetail, L""); SendMessageW(gBar, PBM_SETPOS, 0, 0);
 	OuUiPump();
@@ -89,6 +115,12 @@ void OuUiProgress(int Percent, const WCHAR* Detail)
 {
 	static DWORD Last;
 	DWORD Now = GetTickCount();
+	if (gPlain)
+	{
+		static int LastStep, LastPercent;
+		if (Percent < 0 || (gStepNo == LastStep && Percent == LastPercent)) return;
+		LastStep = gStepNo; LastPercent = Percent; PlainProgress(Percent, Detail); return;
+	}
 	if (!gWnd) return;
 	if (Now - Last < 40 && Percent > 0 && Percent < 100) return;      /* 25 repaints a second are enough */
 	Last = Now;
@@ -102,8 +134,8 @@ void OuUiClose(void)
 	if (gWnd) { DestroyWindow(gWnd); gWnd = NULL; OuUiPump(); }
 }
 
-void OuError(const WCHAR* Title, const WCHAR* Text) { MessageBoxW(gWnd, Text, Title, MB_OK | MB_ICONEXCLAMATION | MB_SETFOREGROUND); }
-BOOL OuAsk(const WCHAR* Title, const WCHAR* Text) { return MessageBoxW(gWnd, Text, Title, MB_YESNO | MB_ICONQUESTION | MB_SETFOREGROUND) == IDYES; }
+void OuError(const WCHAR* Title, const WCHAR* Text) { if (gPlain) { OuPrint(Text); return; } MessageBoxW(gWnd, Text, Title, MB_OK | MB_ICONEXCLAMATION | MB_SETFOREGROUND); }
+BOOL OuAsk(const WCHAR* Title, const WCHAR* Text) { if (gPlain) return FALSE; return MessageBoxW(gWnd, Text, Title, MB_YESNO | MB_ICONQUESTION | MB_SETFOREGROUND) == IDYES; }
 
 /* ================================================================== paths and files */
 void OuJoin(WCHAR* Out, const WCHAR* A, const WCHAR* B)
@@ -200,6 +232,7 @@ BOOL OuCopyTree(const WCHAR* From, const WCHAR* To, void (*Progress)(int, int))
 BOOL OuDataDir(const WCHAR* Name, WCHAR* Out)
 {
 	WCHAR B[MAX_PATH];
+	if (OuLauncherData(Out)) return OuMakeDirs(Out);       /* RecompLauncher's data folder is this game's alone */
 	if (FAILED(SHGetFolderPathW(NULL, CSIDL_LOCAL_APPDATA | CSIDL_FLAG_CREATE, NULL, 0, B))) return FALSE;
 	OuJoin(Out, B, Name); if (!Out[0]) return FALSE;
 	return OuMakeDirs(Out);
@@ -650,6 +683,10 @@ BOOL OuChooseGame(const WCHAR* AppName, const WCHAR* AppId, BOOL (*IsGameFolder)
 	if (!Target[0] && OuReadText(Rem, Mb, sizeof(Mb))) { MultiByteToWideChar(CP_UTF8, 0, Mb, -1, Try, MAX_PATH); if (IsGameFolder(Try)) lstrcpyW(Target, Try); }
 	if (!Target[0] && IsGameFolder(Self)) lstrcpyW(Target, Self);                      /* the launcher sits in the game's folder (the old way) */
 	if (!Target[0]) { lstrcpyW(Up, Self); { WCHAR* S = wcsrchr(Up, L'\\'); if (S) { *S = 0; if (IsGameFolder(Up)) lstrcpyW(Target, Up); } } }
+	if (!Target[0] && gPlain)
+	{
+		wsprintfW(Msg, L"wrong-input game That folder doesn't have %s's files. Choose %s.", AppName, GameHint); OuPrint(Msg); return FALSE;
+	}
 	while (!Target[0])
 	{
 		wsprintfW(Msg, L"%s needs your own copy of the game, which this package does not contain.\n\nChoose the folder of your installed game (%s).", AppName, GameHint);
@@ -692,8 +729,56 @@ int OuRunSteps(WCHAR* Cmd, const WCHAR* Cwd, const WCHAR* Title, char* Last, int
 	return Code;
 }
 
+/* RecompLauncher: the player's files under <data>\game, where the engine finds them by its relative paths. A hard link costs no space and needs
+ * no rights; a copy where there can be none (another drive), for settings files (nothing may change the player's) and for read-only files (a
+ * link shares the attribute, and could not be replaced without changing the player's file). What is there already and is the same stays. */
+static BOOL LinkRec(const WCHAR* From, const WCHAR* To, int* Done, int Total, WCHAR* Err)
+{
+	WCHAR Pat[MAX_PATH], A[MAX_PATH], B[MAX_PATH]; WIN32_FIND_DATAW F; WIN32_FILE_ATTRIBUTE_DATA T; HANDLE H; BOOL Ok = TRUE;
+	if (!OuMakeDirs(To)) { wsprintfW(Err, L"Could not create %s", To); return FALSE; }
+	OuJoin(Pat, From, L"*"); if (!Pat[0] || (H = FindFirstFileW(Pat, &F)) == INVALID_HANDLE_VALUE) return TRUE;
+	do {
+		int L = lstrlenW(F.cFileName); BOOL Ini = L > 4 && !lstrcmpiW(F.cFileName + L - 4, L".ini");
+		if (!lstrcmpW(F.cFileName, L".") || !lstrcmpW(F.cFileName, L"..")) continue;
+		OuJoin(A, From, F.cFileName); OuJoin(B, To, F.cFileName);
+		if (!A[0] || !B[0]) { lstrcpyW(Err, L"A path is too long for Windows. Move the RecompLauncher library to a folder with a shorter path."); Ok = FALSE; break; }
+		if (F.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) { if (!LinkRec(A, B, Done, Total, Err)) { Ok = FALSE; break; } continue; }
+		(*Done)++;
+		if (GetFileAttributesExW(B, GetFileExInfoStandard, &T))
+		{
+			if (Ini || (T.nFileSizeLow == F.nFileSizeLow && T.nFileSizeHigh == F.nFileSizeHigh && !CompareFileTime(&T.ftLastWriteTime, &F.ftLastWriteTime))) continue;
+			DeleteFileW(B);
+		}
+		if (Ini || (F.dwFileAttributes & FILE_ATTRIBUTE_READONLY) || !CreateHardLinkW(B, A, NULL))
+		{
+			if (!CopyFileW(A, B, FALSE)) { DeleteFileW(B); wsprintfW(Err, L"Could not copy %s (is the disk full?).", F.cFileName); Ok = FALSE; break; }
+			if (F.dwFileAttributes & FILE_ATTRIBUTE_READONLY) SetFileAttributesW(B, FILE_ATTRIBUTE_NORMAL);
+		}
+		if (Total) CopyProgress(*Done, Total);
+		if (gCancelled) { lstrcpyW(Err, L"Cancelled."); Ok = FALSE; break; }
+	} while (FindNextFileW(H, &F));
+	FindClose(H); return Ok;
+}
+static BOOL LinkGame(const OuGame* G, const WCHAR* Source, const WCHAR* Target, BOOL Fresh, BOOL Show, WCHAR* Err)
+{
+	WCHAR A[MAX_PATH], B[MAX_PATH]; int I, Done = 0, Total = 0;
+	for (I = 0; G->LinkDirs[I]; I++)
+	{
+		OuJoin(A, Source, G->LinkDirs[I]); OuJoin(B, Target, G->LinkDirs[I]);
+		if (Fresh && OuExists(Target, G->LinkDirs[I])) OuRemoveTree(B);        /* another game folder: nothing of the last one stays */
+		if (Show) Total += OuCountFiles(A);
+	}
+	for (I = 0; G->LinkDirs[I]; I++)
+	{
+		OuJoin(A, Source, G->LinkDirs[I]); OuJoin(B, Target, G->LinkDirs[I]);
+		if (OuExists(Source, G->LinkDirs[I]) && !LinkRec(A, B, &Done, Total, Err)) return FALSE;
+	}
+	return TRUE;
+}
+
 static BOOL EnsureOnce(const OuGame* G, WCHAR* Target)
 {
+	WCHAR Source[MAX_PATH], From[MAX_PATH]; BOOL Rl, Relink = FALSE; char SourceA[MAX_PATH * 3], FromA[MAX_PATH * 3];
 	WCHAR Self[MAX_PATH], Data[MAX_PATH], Rem[MAX_PATH], Stamp[MAX_PATH], Payload[MAX_PATH], Err[512] = L"", Dl[MAX_PATH], Msg[1400];
 	char Have[600], Cur[600], Want[600], Id[300], Eng[300]; BOOL NeedEngine, NeedPayload; int Steps; WCHAR Try2[8];
 	if (!OuSelfDir(Self) || !OuDataDir(G->AppId, Data)) { OuError(G->AppName, L"Could not find the program's folders."); return FALSE; }
@@ -703,6 +788,16 @@ static BOOL EnsureOnce(const OuGame* G, WCHAR* Target)
 	if (G->OwnFolder) lstrcpyW(Target, Self);
 	else if (!OuChooseGame(G->AppName, G->AppId, G->IsGameFolder, G->GameHint, Target)) return FALSE;
 
+	/* ---- under RecompLauncher: the install is <data>\game, and the player's folder is linked into it */
+	Rl = G->LinkDirs && !G->OwnFolder && OuLauncherData(Source);
+	if (Rl)
+	{
+		lstrcpyW(Source, Target); OuJoin(Target, Data, L"game"); OuJoin(From, Target, L"game-folder.txt");
+		if (!Target[0] || !From[0] || !OuMakeDirs(Target)) { OuError(G->AppName, L"Could not create the game's folder in RecompLauncher's data folder."); return FALSE; }
+		Narrow(Source, SourceA, sizeof(SourceA));
+		Relink = !OuReadText(From, FromA, sizeof(FromA)) || lstrcmpA(FromA, SourceA) != 0;
+	}
+
 	/* ---- what is installed */
 	OuJoin(Stamp, Target, G->StampFile);
 	WideCharToMultiByte(CP_UTF8, 0, G->Engine->Key, -1, Eng, sizeof(Eng), NULL, NULL);
@@ -710,24 +805,42 @@ static BOOL EnsureOnce(const OuGame* G, WCHAR* Target)
 	WideCharToMultiByte(CP_UTF8, 0, G->PayloadId, -1, Id, sizeof(Id), NULL, NULL);
 	NeedEngine = !(StampValue(Stamp, "engine", Have, sizeof(Have)) && !lstrcmpA(Have, Want));
 	NeedPayload = NeedEngine || !(StampValue(Stamp, "port", Cur, sizeof(Cur)) && !lstrcmpA(Cur, Id));
-	if (!NeedPayload) return TRUE;
+	if (!NeedPayload && !Relink)
+	{
+		if (Rl && !LinkGame(G, Source, Target, FALSE, FALSE, Err)) { OuError(G->AppName, Err); return FALSE; }     /* what the player added since */
+		return TRUE;
+	}
+	if (Rl && G->DoneFile) { WCHAR D[MAX_PATH]; OuJoin(D, Target, G->DoneFile); DeleteFileW(D); }
 
 	OuJoin(Payload, Self, G->PayloadDir);
 	if (!OuExists(Self, G->PayloadDir)) { OuError(G->AppName, L"The port's files (the folder next to this program) were not found: extract the whole zip and start again."); return FALSE; }
 
 	if (NeedEngine)
 	{
-		if (G->OwnFolder)
+		if (G->OwnFolder || Rl)
 			wsprintfW(Msg, L"%s sets up its engine now:\n\n  - downloads %s from github.com/OldUnreal (about %u MB) and checks it against OldUnreal's published checksum\n  - unpacks it into %s\n  - adds this port's files, changes what the port needs changed and deletes the download\n\nContinue?",
 				G->AppName, G->EngineWhat, (unsigned)(G->Engine->Size >> 20), Target);
 		else
 			wsprintfW(Msg, L"%s sets up its engine now:\n\n  - downloads %s from github.com/OldUnreal (about %u MB) and checks it against OldUnreal's published checksum\n  - installs it into your game folder, as OldUnreal's own installer does (its files replace the game's older ones):\n      %s\n  - adds this port's files, changes what the port needs changed and deletes the download\n\nMake a copy of the folder first if you want to keep the original.\n\nContinue?",
 				G->AppName, G->EngineWhat, (unsigned)(G->Engine->Size >> 20), Target);
-		if (!GetEnvironmentVariableW(L"OU_ASSUME_YES", Try2, 8) && !OuAsk(G->AppName, Msg)) return FALSE;      /* (OU_ASSUME_YES: no question; for scripts and tests) */
+		if (gPlain && !gAccept)
+		{
+			wsprintfW(Msg, L"Setup has to download %s from github.com/OldUnreal. Turn that download on in the setup screen and press Set Up again.", G->EngineWhat);
+			OuError(G->AppName, Msg); return FALSE;
+		}
+		if (!gPlain && !GetEnvironmentVariableW(L"OU_ASSUME_YES", Try2, 8) && !OuAsk(G->AppName, Msg)) return FALSE;      /* (OU_ASSUME_YES: no question; for scripts and tests) */
 	}
 
 	wsprintfW(Msg, L"%s: setting up", G->AppName);
-	OuUiOpen(Msg); Steps = NeedEngine ? 5 : 2; OuUiSteps(Steps);
+	OuUiOpen(Msg); Steps = (NeedEngine ? 5 : NeedPayload ? 2 : 0) + (Rl ? 1 : 0); OuUiSteps(Steps);
+	if (Rl)
+	{
+		OuUiStep(L"Linking your game's files");
+		DeleteFileW(From);
+		if (!LinkGame(G, Source, Target, Relink, TRUE, Err)) { OuUiClose(); OuError(G->AppName, Err); return FALSE; }
+		OuWriteText(From, SourceA);
+		if (!NeedPayload) { OuUiClose(); return TRUE; }
+	}
 	if (NeedEngine)
 	{
 		OuJoin(Dl, Data, L"download"); OuMakeDirs(Dl);

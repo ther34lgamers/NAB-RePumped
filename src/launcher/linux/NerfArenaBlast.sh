@@ -59,7 +59,13 @@ Install SDL2 and OpenAL with your package manager, for example:
   exit 1
 fi
 
-sys="$root/RePumped/System"; ini="$sys/Nerf469.ini"; userini="$sys/User469.ini"
+sys="$root/RePumped/System"; ini="$sys/Nerf469.ini"; userini="$sys/User469.ini"; userarg=../System/User469.ini
+# Under RecompLauncher the player profiles (career progress and high scores are in User469.ini, not in a saved game) have a folder of
+# their own, <data>/profile, the same one on Windows: that is what its backups and cloud saves copy (recomplauncher.json, "saves").
+if [[ -n "${RECOMPLAUNCHER_DATA:-}" && "$root" -ef "$RECOMPLAUNCHER_DATA/game" ]]; then
+  userini="$root/../profile/User469.ini"; userarg=../../../profile/User469.ini; mkdir -p "$root/../profile"
+  [[ -f "$userini" || ! -f "$sys/User469.ini" ]] || cp "$sys/User469.ini" "$userini"      # (from a zip install in the game folder: AppRun)
+fi
 # The releases before the project became NAB RePumped kept settings and saved games in NextGen/. When this install has no
 # settings yet and that folder has, carry them over once (the menu's section renamed); the new package's own files win.
 old="$root/NextGen"
@@ -106,7 +112,7 @@ while :; do
   # -nohomedir: settings, logs and saves stay in the game folder (not ~/.utpg). -NoForceSDLDrv: 469e's Linux engine would
   # otherwise replace the software renderer (SoftDrv, a "Windows" device to it) with OpenGL; the ini already names SDLDrv and
   # ALAudio, the other things that switch corrects.
-  "./$exe" "${args[@]}" ini=../System/Nerf469.ini userini=../System/User469.ini -nohomedir -NoForceSDLDrv >"$log" 2>&1
+  "./$exe" "${args[@]}" ini=../System/Nerf469.ini userini="$userarg" -nohomedir -NoForceSDLDrv >"$log" 2>&1
   code=$?
   relaunch_set || break
   args=(RR-Amateur)                       # a renderer change restarts in the lobby
