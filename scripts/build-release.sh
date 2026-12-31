@@ -23,7 +23,7 @@ host_check "$APT" clang g++ cmake ninja i686-w64-mingw32-gcc python3 zip unzip r
 if [[ $do_fetch == 1 ]]; then
   step "fetching 469e, sysroots and tools"
   scripts/fetch-deps.sh --skip-227k $ms $( [[ $want_macos == 1 ]] && echo --macos )
-  [[ $want_android == 0 ]] || scripts/fetch-deps.sh --skip-windows --skip-227k --android-sysroot --android-x86_64
+  [[ $want_android == 0 ]] || scripts/fetch-deps.sh --skip-windows --skip-227k --ds9-android --android-x86_64     # (--ds9-android: with OpenAL and the libraries SDL2 links, which the app packages)
 fi
 if [[ $want_desktop == 1 ]]; then
   step "desktop zips and AppImages"
@@ -38,7 +38,7 @@ if [[ $want_android == 1 ]]; then
   step "Android: the script packages and the arm64 engine folder"
   scripts/build-all.sh
   PLATFORM=linux-arm64 SYSROOT="$R64" NAB_STATIC_CXX=1 scripts/build-native.sh
-  PKG=SoftDrv PLATFORM=linux-arm64 SYSROOT="$R64" NAB_STATIC_CXX=1 scripts/build-softdrv.sh
+  for d in SoftDrv NabSoftDrv NabGpuDrv; do PKG=$d PLATFORM=linux-arm64 SYSROOT="$R64" NAB_STATIC_CXX=1 scripts/build-softdrv.sh; done
   scripts/build-gpudrv.sh 469 linux-arm64; scripts/build-gpudrv.sh android; scripts/build-axopengl.sh 469 linux-arm64
   PLATFORM=linux-arm64 scripts/setup-runtime.sh
   step "Android: the app's libraries and the payload (arm64)"
@@ -46,7 +46,7 @@ if [[ $want_android == 1 ]]; then
   step "Android: the x86-64 side (Intel and AMD Chromebooks)"
   SYSROOT="$RAM" NAB_STATIC_CXX=1 scripts/build-native.sh
   scripts/build-gpudrv.sh 469 linux-amd64; scripts/build-axopengl.sh 469 linux-amd64
-  PKG=SoftDrv PLATFORM=linux-amd64 SYSROOT="$RAM" NAB_STATIC_CXX=1 scripts/build-softdrv.sh
+  for d in SoftDrv NabSoftDrv NabGpuDrv; do PKG=$d PLATFORM=linux-amd64 SYSROOT="$RAM" NAB_STATIC_CXX=1 scripts/build-softdrv.sh; done
   scripts/setup-runtime.sh
   ANDROID_ABI=x86_64 scripts/android-spike-libs.sh; python3 -I tools/android_payload.py --abi x86_64 --with-client
   step "Android: the signed APK"

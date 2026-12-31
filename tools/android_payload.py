@@ -102,6 +102,8 @@ def main():
         ax = os.path.join(root, f"build/axopengl/469/{plat}/AXOpenGLDrv.so")
         if not os.path.exists(ax): sys.exit(f"no {ax} (scripts/build-axopengl.sh 469 {plat})")
         shutil.copy2(ax, os.path.join(a.engine, "AXOpenGLDrv.so"))
+        lack = [d for d in ("SoftDrv", "NabSoftDrv", "NabGpuDrv") if not os.path.exists(os.path.join(a.engine, f"{d}.so"))]   # the app offers all of them
+        if lack: sys.exit(f"no {', '.join(lack)} for {plat} (PKG=<name> PLATFORM={plat} scripts/build-softdrv.sh)")
     mods = sorted(f for f in os.listdir(a.engine) if f.endswith(".so") and f not in skip)
     exes = [f"ucc-bin-{sfx}"] + ([f"ut-bin-{sfx}"] if a.with_client else [])
     manifest = []; n = 0
@@ -109,14 +111,15 @@ def main():
         nonlocal n; n += 1; name = f"lib{prefix}{n}.so"
         shutil.copy2(src, os.path.join(jni, name)); os.chmod(os.path.join(jni, name), 0o755); manifest.append(f"{kind} {name} {real}")
     for f in exes + mods: put("mod", os.path.join(a.engine, f), f, "nab")
-    seen = {}; todo = [os.path.join(a.engine, f) for f in exes + mods]
+    missing = []; seen = {}; todo = [os.path.join(a.engine, f) for f in exes + mods]
     while todo:
         p = todo.pop()
         for d in needed(p):
             if d in seen or d in OWN or d in mods: continue
             src = find(d)
-            if not src: print("MISSING dependency", d, "of", os.path.basename(p), file=sys.stderr); continue
+            if not src: missing.append(f"{d} (of {os.path.basename(p)})"); continue
             seen[d] = src; todo.append(src)
+    if missing: sys.exit(f"libraries not in {a.sysroot}: {', '.join(sorted(set(missing)))} (scripts/fetch-deps.sh --ds9-android --android-x86_64)")
     for d, src in sorted(seen.items()): put("lib", src, d, "dep")
     gdir = f"{sr}/usr/lib/{tri}/gconv"
     for f in sorted(os.listdir(gdir)):
