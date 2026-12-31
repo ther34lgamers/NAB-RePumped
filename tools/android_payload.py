@@ -66,6 +66,13 @@ def stage_assets(assets, engine, built, game):
     print(f"assets: {len(os.listdir(os.path.join(assets, 'packages')))} rebuilt packages, {len(lines)} expected data files")
 
 
+def licenses(assets):
+    """Our license, the GPU renderers' (it asks to come with every copy) and that of OldUnreal's SDK, which our modules are built with."""
+    shutil.copyfile(os.path.join(GAME_FOLDER, "LICENSE"), os.path.join(assets, "LICENSE.txt"))
+    shutil.copyfile(os.path.join(root, "src/native/NabGpuDrv/LICENSE"), os.path.join(assets, "NabGpuDrv-LICENSE.txt"))
+    shutil.copyfile(os.path.join(root, "third_party/oldunreal-469e/sdk/LICENSE.md"), os.path.join(assets, "OldUnreal-LICENSE.md"))
+
+
 def softdrv_source(out):
     """The SoftDrv port's complete source and license as a zip (its license requires them with every copy of SoftDrv.so): the same tree
     as the Unreal-SoftDrv repository and the Linux install zips' RePumped/SoftDrv-source.zip (scripts/softdrv-source.sh)."""
@@ -136,6 +143,7 @@ def main():
     stage_assets(assets, a.engine, os.path.join(root, "build/out-merged"), os.environ.get("NAB_GAME_DIR", os.path.expanduser("~/Games/Nerf Arena Blast")))
     subprocess.run([sys.executable, os.path.join(GAME_FOLDER, "tools/android_icon.py")], check=True)       # launcher icon from the player's nerf.exe (android/app/src/nab-res)
     src_zip = os.path.join(assets, "SoftDrv-source.zip")
+    licenses(assets)
     if a.with_client: softdrv_source(src_zip)                       # the client packages SoftDrv.so
     elif os.path.exists(src_zip): os.remove(src_zip)
     tot = sum(os.path.getsize(os.path.join(jni, f)) for f in os.listdir(jni))

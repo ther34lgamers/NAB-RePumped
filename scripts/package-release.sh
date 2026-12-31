@@ -16,7 +16,7 @@
 #   Linux:   NerfArenaBlast-RePumped/{NerfArenaBlast.sh, "Nerf Arena Blast.desktop", README.txt, recomplauncher.json, app/} (scripts/make-linux-package.sh: app/ is
 #            AppRun, the setup library and game/ = the payload; the AppImage is app/ in one file)
 #   Windows: NerfArenaBlast-RePumped/{"Nerf Arena Blast.exe" (src/launcher/windows/launcher.c + packaging/setup/ousetup.c: the setup and
-#            the start), payload/, Kit/ (python.org's embeddable Python 3.14.4 and the patch tools), README.txt, WHATS_NEW.md}; the setup
+#            the start), payload/, Kit/ (python.org's embeddable Python 3.14.4 and the patch tools), README.txt, LICENSE.txt, WHATS_NEW.md}; the setup
 #            installs RePumped\ into the player's NAB folder
 #   the payload (laid over 469e's files in RePumped/):
 #     RePumped/System/ (Windows: RePumped\)   our rebuilt packages (Core Engine Fire IpDrv UWindow UBrowser NerfMenu NabCompat), the texts of
@@ -198,7 +198,7 @@ for p in "${plats[@]}"; do
   # TimeLimit=10 that matches started from the Arena lobby use (without it they had no time limit and no clock)
   sysini="$game/System/Nerf.ini"; [[ -f "$sysini" ]] || { sysini="$game/System/Default.ini"; echo "   no Nerf.ini: ini template from Default.ini"; }
   python3 -I "$GAME_FOLDER/tools/release_ini.py" "$p" "$sysini" "$game/System/DefUser.ini" "$pk" >/dev/null
-  cp "$GAME_FOLDER/WHATS_NEW.md" "$top/WHATS_NEW.md"
+  cp "$GAME_FOLDER/WHATS_NEW.md" "$top/WHATS_NEW.md"; cp "$GAME_FOLDER/LICENSE" "$top/LICENSE.txt"
   cp "$ou/sdk/LICENSE.md" "$ng/OldUnreal-LICENSE.md"       # the SDK's license: our builds of its source stay under it
   printf 'NAB RePumped %s (%s), built %s\nEngine: OldUnreal Unreal Tournament patch 469e (downloaded at the first start)\n' "$version" "$p" "$(date -u +%Y-%m-%dT%H:%MZ)" > "$ng/VERSION.txt"
   python3 -I - "$GAME_FOLDER/packaging/README.txt" "$top/README.txt" "$p" "$version" <<'PY'
@@ -233,9 +233,9 @@ PY
   else
     "$repo/scripts/check-no-oldunreal.sh" "$pay"
     cp "$GAME_FOLDER/src/launcher/linux/NerfArenaBlast.sh" "$pay/"; chmod 755 "$pay/NerfArenaBlast.sh"
-    cp "$GAME_FOLDER/WHATS_NEW.md" "$pay/WHATS_NEW.md"
+    cp "$GAME_FOLDER/WHATS_NEW.md" "$pay/WHATS_NEW.md"; cp "$GAME_FOLDER/LICENSE" "$pay/LICENSE.txt"     # (the AppImage has them there)
     "$repo/scripts/make-linux-package.sh" --game nab --arch "$arch" --payload "$pay" --top NerfArenaBlast-RePumped --start NerfArenaBlast.sh \
-      --desktop "Nerf Arena Blast.desktop" --id "$version" --out "$rel/$name.zip" --readme "$top/README.txt" --recomplauncher "$GAME_FOLDER/recomplauncher.json"
+      --desktop "Nerf Arena Blast.desktop" --id "$version" --out "$rel/$name.zip" --readme "$top/README.txt" --extra "$top/LICENSE.txt" --recomplauncher "$GAME_FOLDER/recomplauncher.json"
   fi
   echo "   $(du -h "$rel/$name.zip" | cut -f1)  build/release/$name.zip"
   # Linux: the same as an AppImage (build/release/$name.AppImage)

@@ -73,4 +73,4 @@ If the game won't start after a renderer change, delete @SETTINGS@\Nerf469.ini t
 ABOUT
 -----
 
-NAB RePumped is a fan project, not affiliated with or endorsed by Hasbro, Atari or Epic Games. Nerf Arena Blast is required and not included. OldUnreal's 469e engine is used under its license (RePumped\OldUnreal-LICENSE.md).
+NAB RePumped is a fan project, not affiliated with or endorsed by Hasbro, Atari or Epic Games. Nerf Arena Blast is required and not included. OldUnreal's 469e engine is used under its license (RePumped\OldUnreal-LICENSE.md). The license of our own work is in LICENSE.txt (noncommercial).

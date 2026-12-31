@@ -8,7 +8,7 @@
 #   scripts/package-macos.sh <tag> [--no-build]
 #   -> build/macos/nab/release/<tag>/NerfArenaBlast-RePumped-<tag>-macos.dmg and its .sha256
 #
-# The disk image holds README.txt, WHATS_NEW.md, recomplauncher.json (RecompLauncher installs from the image; this copy has the Mac's renderers), a link to Applications and "Nerf Arena Blast.app": 469e's app from
+# The disk image holds README.txt, LICENSE.txt, WHATS_NEW.md, recomplauncher.json (RecompLauncher installs from the image; this copy has the Mac's renderers), a link to Applications and "Nerf Arena Blast.app": 469e's app from
 # OldUnreal's disk image (third_party/oldunreal-469e/dl, scripts/fetch-deps.sh --macos; SHA-256 of the image and of its
 # executable checked) with:
 #   Contents/MacOS/UnrealTournament   loads native modules (<Package>.dylib), keeps the player's files in ~/Library/Application
@@ -107,7 +107,7 @@ open(sys.argv[3], "w").write("".join(f"{o} {x} {y}\n" for o, x, y in runs))
 print(f"engine patch: {len(runs)} changes, {sum(len(x) // 2 for _, x, _ in runs)} bytes")
 PY
   commit="$(git rev-parse --short HEAD)"; [[ -z "$(git status --porcelain)" ]] || commit+="+changes"
-  exec env MAC_SYNC="${inputs[*]} $prep WHATS_NEW.md recomplauncher.json" MAC_ENV="UEM_COMMIT=$commit" \
+  exec env MAC_SYNC="${inputs[*]} $prep WHATS_NEW.md LICENSE recomplauncher.json" MAC_ENV="UEM_COMMIT=$commit" \
     "$repo/scripts/macos/remote.sh" scripts/package-macos.sh "$@"
 fi
 
@@ -187,7 +187,8 @@ sign=(); for f in "${added[@]}" "${changed[@]}"; do
 done
 mac_sign "$app" "${sign[@]}"
 
-cp WHATS_NEW.md "$top/WHATS_NEW.md"
+cp WHATS_NEW.md "$top/WHATS_NEW.md"; cp LICENSE "$top/LICENSE.txt"
+cp third_party/oldunreal-469e/sdk/LICENSE.md "$top/OldUnreal-LICENSE.md"       # (XOpenGLDrvEX is built from the source of its SDK)
 python3 -I - recomplauncher.json "$top/recomplauncher.json" <<'PY'
 import json, sys
 d = json.load(open(sys.argv[1], encoding="utf-8"))
@@ -232,6 +233,7 @@ Where things are
   Under RecompLauncher all of this is in its own folder for the game instead.
   To choose another game folder: open -a "Nerf Arena Blast" --args --choose-game-dir
 
+The license of our own work is in LICENSE.txt (noncommercial).
 Built from commit $commit of the port source. OldUnreal's 469e: https://www.oldunreal.com
 EOF
 
