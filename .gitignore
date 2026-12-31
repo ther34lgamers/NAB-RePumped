@@ -1,0 +1,20 @@
+# downloads and build output (scripts/fetch-deps.sh, scripts/package-release.sh)
+/third_party/
+/build/
+/packaging/*/out/
+__pycache__/
+*.pyc
+
+# the Android build: Gradle's folders, and what tools/android_payload.py and tools/android_icon.py stage (some of it made from your game's files)
+/android/.gradle/
+/android/build/
+/android/app/build/
+/android/local.properties
+/android/app/src/main/jniLibs/
+/android/app/src/main/assets/
+/android/app/src/nab-res/
+
+# signing keys: they belong outside the repository (BUILD.md)
+*.jks
+*.keystore
+release.pass
