@@ -110,7 +110,7 @@ public class EngineActivity extends Activity {
         String map = getIntent().getStringExtra("map"); if (map == null) map = client ? "RR-Amateur" : "PM-Amateur?game=NerfI.DeathMatchGame";
         File exe = new File(sys64, GameLayout.exe(this, client ? "ut-bin" : "ucc-bin"));
         File frames = new File(files, "frames"); frames.mkdirs();
-        File sysIni = systemIni(this), userIni = new File(sysIni.getParentFile(), "UserSoft.ini");
+        File sysIni = systemIni(this), userIni = userIni(this);
         String device = null;
         if (client) {                                                       // the client's ini files persist (files/config): the menu's choices stay
             boolean reset = getIntent().getBooleanExtra("reset_ini", false), fresh = reset || !sysIni.exists();
@@ -182,6 +182,17 @@ public class EngineActivity extends Activity {
 
     /** The client's system ini (persistent; the engine's System folder is rebuilt at every start). */
     static File systemIni(android.content.Context c) { return new File(new File(c.getFilesDir(), "config"), "Nerf469-soft.ini"); }
+
+    /**
+     * The client's user ini: the player profiles, with the career progress and high scores. In a folder of its own, files/profile, which
+     * RecompLauncher's cloud saves copy (com.recomplauncher.savedoor, AndroidManifest.xml); releases before kept it in files/config.
+     */
+    static File userIni(android.content.Context c) {
+        File dir = new File(c.getFilesDir(), "profile"), f = new File(dir, "UserSoft.ini"), old = new File(systemIni(c).getParentFile(), "UserSoft.ini");
+        dir.mkdirs();
+        if (!f.exists() && old.exists() && !old.renameTo(f)) return old;
+        return f;
+    }
 
     /** The screen in landscape, "WxH". */
     String screenSize() {
