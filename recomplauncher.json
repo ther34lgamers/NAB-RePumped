@@ -1,0 +1,80 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "NAB RePumped",
+  "repo": "ther34lgamers/NAB-RePumped",
+  "inputs": [
+    {
+      "id": "game",
+      "label": "Your Nerf Arena Blast folder",
+      "help": "The one with System, Maps, Sounds, Textures and Help (and Music, if yours has one): the installed game or a community pack. It's only read, and has to stay where it is.",
+      "role": "game",
+      "formats": [{ "type": "folder" }],
+      "check": { "file": "System/NerfI.u" }
+    }
+  ],
+  "prepare": {
+    "program": ["Nerf Arena Blast.exe", "NerfArenaBlast.AppImage"],
+    "args": ["--prepare", "--game-dir={input:game}"],
+    "label": "OldUnreal's engine, with NAB RePumped's files",
+    "done": ["{data}/game/setup-done.txt"],
+    "options": [
+      {
+        "id": "engine",
+        "label": "Download OldUnreal's 469e patch",
+        "note": "The engine the game runs on, about 100 MB, once, straight from OldUnreal's GitHub page.",
+        "required": true,
+        "args": ["--accept-download"]
+      }
+    ]
+  },
+  "start": {
+    "program": ["Nerf Arena Blast.exe", "NerfArenaBlast.AppImage"],
+    "args": ["--game-dir={input:game}"],
+    "opens": "game"
+  },
+  "saves": ["{data}/profile", "{data}/game/RePumped/Save"],
+  "config": [
+    {
+      "id": "main",
+      "format": "ini",
+      "file": [
+        { "path": "{data}/game/RePumped/Nerf469.ini", "if": "{data}/game/RePumped/NAB-RePumped.exe" },
+        { "path": "{data}/game/RePumped/System/Nerf469.ini" }
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "id": "renderer",
+      "label": "Renderer",
+      "help": "XOpenGL has the best lightmaps and texture filtering. Software draws like the original.",
+      "choices": [
+        { "label": "XOpenGL", "set": { "Engine.Engine/GameRenderDevice": "XOpenGLDrv.XOpenGLRenderDevice", "Engine.Engine/WindowedRenderDevice": "XOpenGLDrv.XOpenGLRenderDevice" } },
+        { "label": "XOpenGL (pixel lighting)", "set": { "Engine.Engine/GameRenderDevice": "XOpenGLDrvEX.XOpenGLRenderDevice", "Engine.Engine/WindowedRenderDevice": "XOpenGLDrvEX.XOpenGLRenderDevice" } },
+        { "label": "OpenGL", "set": { "Engine.Engine/GameRenderDevice": "OpenGLDrv.OpenGLRenderDevice", "Engine.Engine/WindowedRenderDevice": "OpenGLDrv.OpenGLRenderDevice" } },
+        { "label": "Vulkan", "set": { "Engine.Engine/GameRenderDevice": "VulkanDrv.VulkanRenderDevice", "Engine.Engine/WindowedRenderDevice": "VulkanDrv.VulkanRenderDevice" } },
+        { "label": "Software", "set": { "Engine.Engine/GameRenderDevice": "SoftDrv.SoftwareRenderDevice", "Engine.Engine/WindowedRenderDevice": "SoftDrv.SoftwareRenderDevice" } }
+      ]
+    },
+    {
+      "id": "window",
+      "label": "Window",
+      "choices": [
+        { "label": "Fullscreen", "set": { "WinDrv.WindowsClient/StartupFullscreen": "True", "SDLDrv.SDLClient/StartupFullscreen": "True" } },
+        { "label": "Windowed", "set": { "WinDrv.WindowsClient/StartupFullscreen": "False", "SDLDrv.SDLClient/StartupFullscreen": "False" } }
+      ],
+      "defaults": { "WinDrv.WindowsClient/StartupFullscreen": "True", "SDLDrv.SDLClient/StartupFullscreen": "True" }
+    }
+  ],
+  "folders": {
+    "logs": [{ "path": "{data}/game/RePumped" }],
+    "saves": [{ "path": "{data}/profile" }]
+  },
+  "actions": [
+    { "id": "saves", "label": "Player Profiles", "help": "Your career progress, high scores and controls.", "open": "saves" }
+  ],
+  "system": {
+    "linux": { "glibc": "2.17" }
+  }
+}
