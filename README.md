@@ -53,7 +53,7 @@ Android 10 or newer on 64-bit ARM, or an Intel or AMD Chromebook; OpenGL ES 3 fo
 
 ### RecompLauncher
 
-The Windows, Linux and macOS downloads carry a `recomplauncher.json`, so [RecompLauncher](https://recomplauncher.com) can set the game up: choose your Nerf Arena Blast folder, turn on the download of OldUnreal's patch and press Set Up. Everything then stays in the launcher's own folder for the game, and the original folder is only read (on Windows its files are hard-linked, or copied when the launcher's library is on another drive). Its backups and cloud saves cover the player profiles, with the career progress, high scores and controls, and the saved games; Windows, Linux and macOS can share them. The Android app lets RecompLauncher, and no other app, copy the same two. They stay separate from the ones on a computer.
+The Windows, Linux and macOS downloads carry a `recomplauncher.json`, so [RecompLauncher](https://recomplauncher.com) can set the game up: choose your Nerf Arena Blast folder, turn on the download of OldUnreal's patch and press Set Up. Everything then stays in the launcher's own folder for the game, and the original folder is only read (on Windows its files are hard-linked, or copied when the launcher's library is on another drive). Its backups and cloud saves cover the player profiles, with the career progress, high scores and controls, and the saved games; Windows, Linux and macOS can share them. The Android app lets RecompLauncher, and no other app, copy the same two: install the app, then add it in the launcher with Settings > Catalog and Updates > Bring Your Own Recomps. They stay separate from the ones on a computer.
 
 ## Building and docs
 

@@ -64,18 +64,20 @@ The disk image's `README.txt` has the details; `open -a "Nerf Arena Blast" --arg
 3. Open NAB RePumped: tap Grant "All files access", enter the folder if it is not /sdcard/NerfArenaBlast, tap Save location and check data (it should say READY), then Play.
 4. On an Intel or AMD Chromebook (also ARM ones): turn on Android apps, copy the folder into Play files in the Files app (Android sees it as /sdcard), turn on Settings > About ChromeOS > Developers > Linux development environment > Develop Android apps > Enable ADB debugging, and install the APK from the Linux terminal with adb install <apk>.
 
+In [RecompLauncher](https://recomplauncher.com) for Android, add the installed app with Settings > Catalog and Updates > Bring Your Own Recomps; the launcher then keeps copies of your player profiles.
+
 Later starts go straight into the game; the setup screen comes back after a crash, and with a long press on the app icon > Setup. The renderer and the resolution are in Options > General.
 
 
 ## Known issues
 
-- **RecompLauncher support is new:** its setup step was run on Linux x86-64, on a Mac and under Wine, but not yet from RecompLauncher itself, and cloud saves have not been tried with it. Reports are welcome.
+- **RecompLauncher support is new:** its setup step was run on Linux x86-64, on a Mac and under Wine, but not yet from RecompLauncher itself. On Android, RecompLauncher's local copies of the player profiles were made and restored on one device (a Retroid Pocket Nova). Cloud saves have not been tried on any system. Reports are welcome.
 - **The Mac app was tested on one Mac,** an M1 with macOS 27, natively (arm64), not on an Intel Mac or under Rosetta, nor on macOS 11 to 26. Its Cancel button was not tried on a Mac. Reports are welcome.
 - The Mac app is signed ad hoc, not notarized: macOS asks once (step 2 above).
 - **The first start has not been run on a real Windows PC or on Linux ARM64 hardware:** Windows was run under Wine, and the Linux ARM64 packages are built the same way as the x86-64 ones but were not started. The zenity and kdialog progress dialogs were not looked at (the terminal output was). Reports are welcome.
 - **The download from OldUnreal:** if their release page moves or changes a file, the first start stops at the checksum and says so; the package then needs an update.
 - **Intel and AMD Chromebooks have not been tried:** the x86-64 build was checked on Android's x86-64 emulator and on a PC, not on a real Chromebook. Reports are welcome.
-- A preview release: earlier builds were tested on Linux, under Wine and on Android devices (a Lenovo tablet, a Retroid Pocket, a Xiaomi tablet and an NVIDIA SHIELD TV). This build of the Android app has not been run on a device yet. Windows has not been tested on real hardware, nor its gamepad backend.
+- A preview release: earlier builds were tested on Linux, under Wine and on Android devices (a Lenovo tablet, a Retroid Pocket, a Xiaomi tablet and an NVIDIA SHIELD TV). This build of the Android app was run on a Retroid Pocket Nova (Android 13): setup, the menu, and the start of a match with each of GPU, GPU (pixel lighting) and Software. Windows has not been tested on real hardware, nor its gamepad backend.
 - Pixel lighting was looked at in a few arenas on two Android devices, not in long matches; on the desktop it was checked in DS9 The Fallen and Unreal Tournament, which have the same library, not in NAB itself, and its Linux ARM64 and Windows libraries have not been run on real hardware.
 - XOpenGL on Linux ARM64 is untested on real hardware, so OpenGL is the default there.
 - Rumble on the 8BitDo Ultimate 2 over Bluetooth does not work yet.
