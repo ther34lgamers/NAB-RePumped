@@ -4,6 +4,8 @@ Nerf Arena Blast (1999) on OldUnreal's Unreal Tournament 469e engine, for Window
 
 You need your own copy of Nerf Arena Blast. Nothing of the original is in this repository or in any download, and nothing of OldUnreal's either: they don't allow redistributing their patch, so the first start downloads it straight from OldUnreal's GitHub page, checks it against a pinned SHA-256 and sets it up. That needs an internet connection, once.
 
+<a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
+
 ## Downloads
 
 On the Releases page; `RELEASE_NOTES.md` has the notes of the latest release.
@@ -48,6 +50,10 @@ The first start downloads OldUnreal's 469e patch for macOS (about 94 MB), builds
 
 Android 10 or newer on 64-bit ARM, or an Intel or AMD Chromebook; OpenGL ES 3 for the GPU renderers. Install the APK, copy the original's `System`, `Maps`, `Sounds`, `Textures` and `Help` folders (and `Music`) to the device (by default `/sdcard/NerfArenaBlast`), start the app and point it at the folder (**Choose folder...**; it asks for "All files access" so it can read it). The engine comes with the app.
 
+### RecompLauncher
+
+The Windows and Linux downloads carry a `recomplauncher.json`, so [RecompLauncher](https://recomplauncher.com) can set the game up: choose your Nerf Arena Blast folder, turn on the download of OldUnreal's patch and press Set Up. Everything then stays in the launcher's own folder for the game, and the original folder is only read (on Windows its files are hard-linked, or copied when the launcher's library is on another drive). Its backups and cloud saves cover the player profiles, with the career progress and high scores, and the saved games. The Android app lets RecompLauncher, and no other app, copy the same two.
+
 ### Updating
 
 Extract a newer zip over the old one, drag the newer app over the old one, or install the newer APK over the app. Settings and saves stay.
@@ -60,4 +66,4 @@ Extract a newer zip over the old one, drag the newer app over the old one, or in
 
 ## Licences
 
-The port's own work is under `LICENSE` (noncommercial, attribution). OldUnreal's patch keeps its own terms; its notices arrive with the download. The renderer and engine sources we build carry their own licenses, which travel with them. No game content belongs in this repository, ever: not the original's files, and not anything made from them.
+The port's own work is under `LICENSE` (noncommercial, attribution). OldUnreal's patch keeps its own terms; its notices arrive with the download. The renderer and engine sources we build carry their own licenses, which travel with them. `RecompSaveDoor.java` in the Android app is from RecompLauncher (MIT, the notice is in the file). No game content belongs in this repository, ever: not the original's files, and not anything made from them.
