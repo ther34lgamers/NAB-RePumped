@@ -45,8 +45,11 @@ def stage_assets(assets, engine, built, game):
         if os.path.exists(f): shutil.copy2(f, os.path.join(assets, "packages", n + ".u"))
         else: print("MISSING rebuilt package", f, "(run scripts/build-all.sh)", file=sys.stderr)
     sysd = os.path.join(os.path.dirname(engine), "System")
-    for src in (os.path.join(sysd, "Nerf469.ini"), os.path.join(engine, "DefUser.ini"), os.path.join(engine, "Default.ini")):
+    for src in (os.path.join(sysd, "Nerf469.ini"), os.path.join(engine, "Default.ini")):
         if os.path.exists(src): shutil.copy2(src, os.path.join(assets, "engine", os.path.basename(src)))
+    user = os.path.join(game, "System/DefUser.ini")      # NAB's, as in the desktop packages: 469e's has no player cards, and the menu then loses every player at quit
+    if not os.path.exists(user): sys.exit(f"no {user} (set NAB_GAME_DIR)")
+    shutil.copyfile(user, os.path.join(assets, "engine", "DefUser.ini"))
     fonts = os.path.join(engine, "Fonts")
     if os.path.isdir(fonts):
         for f in os.listdir(fonts):
