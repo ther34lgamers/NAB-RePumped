@@ -48,6 +48,10 @@ MAC_HOST=<your Mac> scripts/build-release.sh v0.1.13 --desktop --macos --accept-
 
 On the Mac the build makes the whole app from OldUnreal's macOS disk image (`scripts/fetch-deps.sh --macos`, SHA-256 checked) and signs it ad hoc. Then it turns it into a small setup app that carries our files and byte deltas of the files we change (our bytes only), and no file of OldUnreal's. Before the image is made, the build runs that setup from OldUnreal's image, fresh and as an update, and checks that it rebuilds the app file for file. `scripts/check-no-oldunreal.sh` checks the image once more. `scripts/package-macos.sh <tag>` is the step on its own and lists anything missing. The app isn't notarized.
 
+## No paths of your machine
+
+Compilers write the full path of a source file into a binary wherever the code uses `__FILE__`, and with it the name of your home folder. The build scripts map those paths away (`-ffile-prefix-map`), and every packaging script runs `scripts/check-no-private-paths.sh` on what it packs and stops if a home folder is still named.
+
 ## Signing the Android app
 
 Android installs an update only when it's signed with the same key as the app it replaces. The key is `~/.config/nab-repumped/release.jks`, with its password in `release.pass` beside it (`NAB_RELEASE_KEYSTORE` and `NAB_RELEASE_PASSFILE` name another pair). **No key? The first build makes one** (`scripts/android-newkey.sh`), and its apps then can't update one signed by somebody else: players have to uninstall that first. Back the key and its password up, and never commit them.

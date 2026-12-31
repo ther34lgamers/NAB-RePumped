@@ -225,6 +225,7 @@ EOF
 
 # OldUnreal's files out: the image carries the setup app, which makes this app at the first start (scripts/macos/package.sh)
 mac_ou_wrap "$app" "NAB RePumped Engine" "Unreal Tournament patch 469e" "$(printf './Contents/MacOS/System/%s.u ' "${ours[@]}")"   # (the rebuilt packages: ours)
+scripts/check-no-private-paths.sh "$top"
 dmg_out="$out/NerfArenaBlast-RePumped-$tag-macos.dmg"
 mac_dmg "$top" "NAB RePumped" "$dmg_out"
 rm -rf "$stage"   # (the image has it all)

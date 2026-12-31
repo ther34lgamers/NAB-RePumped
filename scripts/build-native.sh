@@ -17,7 +17,7 @@ sdk="$repo/third_party/oldunreal-469e/sdk"
 platform="${PLATFORM:-linux-amd64}"
 src="$GAME_FOLDER/src/native/NabCompat"
 out="$repo/build/native/$platform"; mkdir -p "$out"
-common=(-std=gnu++11 -fPIC -O2 -fsigned-char -fno-strict-aliasing -Wno-inline-new-delete -DMOD_BUILD=1 -DUNICODE=1 -D_UNICODE=1 -D_REENTRANT=1
+common=(-std=gnu++11 -ffile-prefix-map="$repo/=" -fPIC -O2 -fsigned-char -fno-strict-aliasing -Wno-inline-new-delete -DMOD_BUILD=1 -DUNICODE=1 -D_UNICODE=1 -D_REENTRANT=1
         -DHAVE_PRAGMA_PACK=1 -DRELEASE -D_RELEASE -DNDEBUG -I"$sdk/Core/Inc" -I"$sdk/Engine/Inc" -I"$src" -I"$repo/src/native/common")
 if [[ "$platform" == macos ]]; then
   [[ $(uname) == Darwin ]] || exec "$repo/scripts/macos/remote.sh" scripts/build-native.sh
@@ -47,7 +47,7 @@ case "$platform" in
 esac
 # NAB_STATIC_CXX=1: libstdc++ and libgcc linked in, as in 469e's own modules (no dependency on the player's libstdc++)
 [[ "${NAB_STATIC_CXX:-0}" == 1 ]] && link+=(-static-libstdc++ -static-libgcc)
-$CXX "${arch[@]}" -std=gnu++11 -fPIC -O2 -c "${sdlc[@]}" -I"$src" "$src/GamepadSDL.cpp" -o "$out/GamepadSDL.o"
+$CXX "${arch[@]}" -std=gnu++11 -ffile-prefix-map="$repo/=" -fPIC -O2 -c "${sdlc[@]}" -I"$src" "$src/GamepadSDL.cpp" -o "$out/GamepadSDL.o"
 $CXX "${arch[@]}" "${common[@]}" -shared -pipe "${link[@]}" "$src/NabNatives.cpp" "$src/NabUIScale.cpp" "$src/NabMusic.cpp" "$out/GamepadSDL.o" -o "$out/NabCompat.so" \
   -Wl,--no-undefined "$core" "${sdll[@]}" -ldl -Wl,-rpath,'$ORIGIN'
 [[ "$platform" == linux-amd64 ]] && cp -f "$out/NabCompat.so" "$repo/build/native/NabCompat.so"

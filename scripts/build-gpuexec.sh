@@ -13,13 +13,13 @@ if [[ "${1:-}" == android ]]; then
   ndk="${ANDROID_NDK:-$(. "$repo/scripts/android-env.sh" 2> /dev/null; echo "$ANDROID_NDK")}"; tc="$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin"
   abi="${ANDROID_ABI:-arm64-v8a}"; case "$abi" in arm64-v8a) cxx=aarch64-linux-android29-clang++ ;; x86_64) cxx=x86_64-linux-android29-clang++ ;; *) echo "unknown ANDROID_ABI $abi" >&2; exit 2 ;; esac
   out="$GAME_FOLDER/android/app/src/main/jniLibs/$abi"; mkdir -p "$out"
-  "$tc/$cxx" -std=c++17 -O2 -DNABGPU_RING_DEFAULT=0 -fPIC -shared -static-libstdc++ "$src/NabGpuExec.cpp" "$src/nabgpu_jni.cpp" -o "$out/libnabgpu.so" -lEGL -lGLESv3 -landroid -llog -Wl,-z,max-page-size=16384
+  "$tc/$cxx" -std=c++17 -O2 -ffile-prefix-map="$repo/=" -DNABGPU_RING_DEFAULT=0 -fPIC -shared -static-libstdc++ "$src/NabGpuExec.cpp" "$src/nabgpu_jni.cpp" -o "$out/libnabgpu.so" -lEGL -lGLESv3 -landroid -llog -Wl,-z,max-page-size=16384
   echo "built $out/libnabgpu.so"
   ax="$repo/src/native/AXOpenGLExec"
-  "$tc/$cxx" -std=c++17 -O2 -DNABGPU_RING_DEFAULT=0 -fPIC -shared -static-libstdc++ "$ax/AXOpenGLExec.cpp" "$ax/axopengl_jni.cpp" -o "$out/libaxopengl.so" -lEGL -lGLESv3 -landroid -llog -Wl,-z,max-page-size=16384
+  "$tc/$cxx" -std=c++17 -O2 -ffile-prefix-map="$repo/=" -DNABGPU_RING_DEFAULT=0 -fPIC -shared -static-libstdc++ "$ax/AXOpenGLExec.cpp" "$ax/axopengl_jni.cpp" -o "$out/libaxopengl.so" -lEGL -lGLESv3 -landroid -llog -Wl,-z,max-page-size=16384
   echo "built $out/libaxopengl.so"
 else
   out="$repo/build/native/linux-amd64"; mkdir -p "$out"
-  g++ -std=c++17 -O2 -DNABGPU_RING_DEFAULT=0 "$src/NabGpuExec.cpp" "$src/nabgpu_harness.cpp" -o "$out/nabgpu_harness" -lEGL -lGLESv2
+  g++ -std=c++17 -O2 -ffile-prefix-map="$repo/=" -DNABGPU_RING_DEFAULT=0 "$src/NabGpuExec.cpp" "$src/nabgpu_harness.cpp" -o "$out/nabgpu_harness" -lEGL -lGLESv2
   echo "built $out/nabgpu_harness"
 fi

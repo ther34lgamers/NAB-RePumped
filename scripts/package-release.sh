@@ -227,6 +227,7 @@ PY
     ( cd "$top/Kit/python" && unzip -q "$dl/$pyz" )
     mv "$ng/tools/"* "$top/Kit/tools/"; rmdir "$ng/tools"
     "$repo/scripts/check-no-oldunreal.sh" "$pay" "$top"
+    "$repo/scripts/check-no-private-paths.sh" "$pay" "$top"
     mv "$pay" "$top/payload"
     (cd "$stage" && zip -r -9 -q -X "$rel/$name.zip" NerfArenaBlast-RePumped)
   else

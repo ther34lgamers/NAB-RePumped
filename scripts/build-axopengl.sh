@@ -13,7 +13,7 @@ repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"; src="$repo/src/native";
 case "${1:-all}" in
   harness)
     out="$outroot/linux-amd64"; mkdir -p "$out"
-    ${CXX:-g++} -std=c++17 -O2 "$src/AXOpenGLExec/AXOpenGLExec.cpp" "$src/AXOpenGLExec/axopengl_harness.cpp" -o "$out/axopengl_harness" -lEGL -lGLESv2
+    ${CXX:-g++} -std=c++17 -O2 -ffile-prefix-map="$repo/=" "$src/AXOpenGLExec/AXOpenGLExec.cpp" "$src/AXOpenGLExec/axopengl_harness.cpp" -o "$out/axopengl_harness" -lEGL -lGLESv2
     echo "built $out/axopengl_harness"; exit 0 ;;
   android)
     ndk="${ANDROID_NDK:?set ANDROID_NDK to the Android NDK}"; tc="$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin"
@@ -21,7 +21,7 @@ case "${1:-all}" in
     case "$abi" in arm64-v8a) cxx=aarch64-linux-android29-clang++ ;; x86_64) cxx=x86_64-linux-android29-clang++ ;; *) echo "unknown ANDROID_ABI $abi (arm64-v8a, x86_64)" >&2; exit 2 ;; esac
     [[ -x "$tc/$cxx" ]] || { echo "no NDK toolchain in $ndk" >&2; exit 2; }
     out="$outroot/android-$abi"; mkdir -p "$out"
-    "$tc/$cxx" -std=c++17 -O2 ${EXEC_DEFINES:-} -fPIC -shared -static-libstdc++ "$src/AXOpenGLExec/AXOpenGLExec.cpp" "$src/AXOpenGLExec/axopengl_jni.cpp" \
+    "$tc/$cxx" -std=c++17 -O2 -ffile-prefix-map="$repo/=" ${EXEC_DEFINES:-} -fPIC -shared -static-libstdc++ "$src/AXOpenGLExec/AXOpenGLExec.cpp" "$src/AXOpenGLExec/axopengl_jni.cpp" \
       -o "$out/libaxopengl.so" -lEGL -lGLESv3 -landroid -llog -Wl,-z,max-page-size=16384
     echo "built $out/libaxopengl.so"; exit 0 ;;
 esac
@@ -44,7 +44,7 @@ for e in "${engines[@]}"; do
     esac
     gcc="$(ls -d "$sr"/usr/lib/gcc/$t/* | sort -V | tail -1)"; out="$outroot/$e/$p"; mkdir -p "$out"
     clang++ --target=$t --sysroot="$sr" --gcc-install-dir="$gcc" "${arch[@]}" -include "$src/common/NabGlibcCompat.h" "${std[@]}" \
-      -fPIC -O2 -fsigned-char -fno-strict-aliasing -ffp-contract=off -w -DUNICODE=1 -D_UNICODE=1 -D_REENTRANT=1 -DHAVE_PRAGMA_PACK=1 -DRELEASE -D_RELEASE -DNDEBUG \
+      -ffile-prefix-map="$repo/=" -fPIC -O2 -fsigned-char -fno-strict-aliasing -ffp-contract=off -w -DUNICODE=1 -D_UNICODE=1 -D_REENTRANT=1 -DHAVE_PRAGMA_PACK=1 -DRELEASE -D_RELEASE -DNDEBUG \
       -DGPackage=LocalPackageNameAXOpenGLDrv -I"$sdk/Core/Inc" -I"$sdk/Engine/Inc" -I"$sdk/Render/Inc" -I"$src/common" \
       -shared -pipe -fuse-ld=lld --ld-path="$lld/ld.lld" -static-libstdc++ -static-libgcc "$src"/AXOpenGLDrv/*.cpp -o "$out/AXOpenGLDrv.so" \
       -Wl,--no-undefined "$sysdir/Core.so" "$sysdir/Engine.so" -ldl -Wl,-rpath,'$ORIGIN'

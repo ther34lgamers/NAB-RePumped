@@ -62,5 +62,6 @@ chmod 755 "$t/$desktop"
 [[ -z "$readme" ]] || cp "$readme" "$t/README.txt"
 for f in ${extra[@]+"${extra[@]}"}; do cp -a "$f" "$t/"; done
 mkdir -p "$(dirname "$out")"; rm -f "$out"
+"$here/check-no-private-paths.sh" "$t"
 ( cd "$stage" && zip -X -y -q -r -9 "$out" "$top" )
 echo "$(basename "$out"): $(find "$t" -type f | wc -l) files, $(du -h "$out" | cut -f1)"

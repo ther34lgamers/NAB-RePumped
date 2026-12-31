@@ -13,7 +13,7 @@ tag="${1:?usage: scripts/android-release.sh <tag> <version code>}"; code="${2:-}
 . "$repo/scripts/android-env.sh"; sdk="$ANDROID_HOME"; jdk="$JAVA_HOME"     # fetch-android-sdk.sh's SDK, else the environment's
 bt="$(ls -d "$sdk"/build-tools/* | sort -V | tail -1)"
 key="${NAB_RELEASE_KEYSTORE:-$HOME/.config/nab-repumped/release.jks}"
-[[ "${APK_DEBUG:-0}" == 1 ]] || [[ -f "$key" ]] || "$repo/scripts/android-newkey.sh" "$key" nab-repumped     # a clean machine has none: make one (it says what that means)
+[[ "${APK_DEBUG:-0}" == 1 ]] || [[ -f "$key" ]] || "$repo/scripts/android-newkey.sh" "$key" nab-repumped "CN=NAB RePumped"     # a clean machine has none: make one (it says what that means)
 [[ -f "$GAME_FOLDER/android/app/src/main/assets/nab-payload.txt" ]] || { echo "no staged payload: run tools/android_payload.py --with-client first" >&2; exit 1; }
 # every library the payload manifest names must be staged (a library step run after android_payload.py can leave the manifest without them)
 jnir="$GAME_FOLDER/android/app/src/main/jniLibs"; jni="$jnir/arm64-v8a"; miss=0
@@ -36,6 +36,7 @@ JAVA_HOME="$jdk" ANDROID_HOME="$sdk" GRADLE_USER_HOME="$repo/build/gradle-home" 
   -PnerfVersionName="$name" -PnerfVersionCode="$code" :app:assemble${variant}
 apk="$GAME_FOLDER/android/app/build/outputs/apk/${variant,,}/app-${variant,,}.apk"
 "$GAME_FOLDER/scripts/android-verify-apk.sh" "$apk" | tail -1
+"$repo/scripts/check-no-private-paths.sh" "$apk"
 # the signature must be the release key's, and the version the tag's
 # (outputs read whole: `tool | grep -q` under pipefail fails whenever grep stops reading before the tool is done, SIGPIPE)
 certs="$(JAVA_HOME="$jdk" "$bt/apksigner" verify --print-certs "$apk")"; badging="$("$bt/aapt2" dump badging "$apk")"

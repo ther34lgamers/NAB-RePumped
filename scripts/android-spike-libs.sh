@@ -20,7 +20,7 @@ esac
 lld="$repo/build/tools/lld"; out="$GAME_FOLDER/android/app/src/main/jniLibs/$abi"
 gcc="$(ls -d "$sr"/usr/lib/gcc/$t/* | sort -V | tail -1)"
 mkdir -p "$out"; rm -f "$out"/*.so
-cc=(clang --target=$t --sysroot="$sr" --gcc-install-dir="$gcc" -fuse-ld=lld ${lld:+--ld-path="$lld/ld.lld"})
+cc=(clang -ffile-prefix-map="$repo/=" --target=$t --sysroot="$sr" --gcc-install-dir="$gcc" -fuse-ld=lld ${lld:+--ld-path="$lld/ld.lld"})
 [[ -f "$GAME_FOLDER/android/spike-src/hello.c" ]] && "${cc[@]}" -O2 "$GAME_FOLDER/android/spike-src/hello.c" -o "$out/libhello_bin.so" -lpthread -ldl
 [[ -f "$GAME_FOLDER/android/spike-src/probe.c" ]] && "${cc[@]}" -O2 -static -nostdlib -ffreestanding "$GAME_FOLDER/android/spike-src/probe.c" -o "$out/libprobe_bin.so"
 "${cc[@]}" -shared -fPIC -O2 "$GAME_FOLDER/android/shim/nabexe.c" "${extra[@]}" -o "$out/libnabexe.so"      # /proc/self/exe shim (see android/shim/nabexe.c)

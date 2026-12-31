@@ -36,7 +36,7 @@ mac_module() {
     if [[ $arch == arm64 ]]; then ad=(-D__APPLE_ARM64__=1 '-DENGINE_ARCHITECTURE="arm64"')
       [[ $engine == 227 ]] && ad+=(-DUSES_SSE_INTRINSICS=0)   # (227's headers test it; only UnX86.h, for x86, defines it)
     else ad=(-msse -msse2 '-DENGINE_ARCHITECTURE="amd64"'); fi
-    local base=(-arch "$arch" -mmacosx-version-min="${MAC_MIN:-11.0}" -fPIC -O2 -fsigned-char -fno-strict-aliasing -w
+    local base=(-arch "$arch" -mmacosx-version-min="${MAC_MIN:-11.0}" -ffile-prefix-map="$mac_repo/=" -fPIC -O2 -fsigned-char -fno-strict-aliasing -w
                 -DMACOSX=1 -D__STATIC_LINK=1 "${ad[@]}" -DUNICODE=1 -D_UNICODE=1 -D_REENTRANT=1 -DHAVE_PRAGMA_PACK=1
                 -DRELEASE -D_RELEASE -DNDEBUG -DMOD_BUILD=1 -I"$sdk/Core/Inc" -I"$sdk/Engine/Inc" -I"$mac_repo/src/native/common")
     local objs=() pids=() i=0

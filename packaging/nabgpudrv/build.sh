@@ -54,7 +54,8 @@ case "$what" in
     [[ -f "$sysdir/Core.so" && -f "$sysdir/Engine.so" ]] || { echo "no Core.so / Engine.so in $sysdir" >&2; exit 2; }
     grep -q "define ENGINE_VERSION $engine\b" "$sdk/Core/Inc/UnObjVer.h" || { echo "$sdk is not the $engine SDK (ENGINE=469|227)" >&2; exit 2; }
     out="$outroot/$engine/$platform"; mkdir -p "$out"
-    common=(-fPIC -O2 -fsigned-char -fno-strict-aliasing -ffp-contract=off -w -DUNICODE=1 -D_UNICODE=1 -D_REENTRANT=1
+    common=(-ffile-prefix-map="$sdk=sdk" -ffile-prefix-map="$src=src" -ffile-prefix-map="$outroot=out"
+            -fPIC -O2 -fsigned-char -fno-strict-aliasing -ffp-contract=off -w -DUNICODE=1 -D_UNICODE=1 -D_REENTRANT=1
             -DHAVE_PRAGMA_PACK=1 -DRELEASE -D_RELEASE -DNDEBUG -DGPackage=LocalPackageName$pkg -I"$sdk/Core/Inc" -I"$sdk/Engine/Inc" -I"$sdk/Render/Inc" -I"$src/common")
     case "$engine" in
       469) common=(-std=gnu++14 -DMOD_BUILD=1 "${common[@]}") ;;
@@ -85,7 +86,7 @@ case "$what" in
     echo "built $out/$pkg.so" ;;
   harness)
     out="$outroot/linux-amd64"; mkdir -p "$out"
-    ${CXX:-g++} -std=c++17 -O2 "$src/$exe/$exe.cpp" "$src/$exe/${lib}_harness.cpp" -o "$out/${lib}_harness" -lEGL -lGLESv2
+    ${CXX:-g++} -std=c++17 -O2 -ffile-prefix-map="$src=src" "$src/$exe/$exe.cpp" "$src/$exe/${lib}_harness.cpp" -o "$out/${lib}_harness" -lEGL -lGLESv2
     echo "built $out/${lib}_harness" ;;
   android)
     ndk="${ANDROID_NDK:?set ANDROID_NDK to the Android NDK}"; tc="$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin"
@@ -93,7 +94,7 @@ case "$what" in
     case "$abi" in arm64-v8a) cxx=aarch64-linux-android29-clang++ ;; x86_64) cxx=x86_64-linux-android29-clang++ ;; *) echo "unknown ANDROID_ABI $abi (arm64-v8a, x86_64)" >&2; exit 2 ;; esac
     [[ -x "$tc/$cxx" ]] || { echo "no NDK toolchain in $ndk" >&2; exit 2; }
     out="$outroot/android-$abi"; mkdir -p "$out"
-    "$tc/$cxx" -std=c++17 -O2 ${EXEC_DEFINES:-} -fPIC -shared -static-libstdc++ "$src/$exe/$exe.cpp" "$src/$exe/${lib}_jni.cpp" \
+    "$tc/$cxx" -std=c++17 -O2 -ffile-prefix-map="$src=src" ${EXEC_DEFINES:-} -fPIC -shared -static-libstdc++ "$src/$exe/$exe.cpp" "$src/$exe/${lib}_jni.cpp" \
       -o "$out/lib$lib.so" -lEGL -lGLESv3 -landroid -llog -Wl,-z,max-page-size=16384
     echo "built $out/lib$lib.so" ;;
   xopenglex)
@@ -105,7 +106,8 @@ case "$what" in
     name=XOpenGLDrvEX; xs="$outroot/xopenglex/469/src-$platform"; out="$outroot/xopenglex/469/$platform"; obj="$out/obj"
     rm -rf "$xs" "$obj"; mkdir -p "$out" "$obj"; cp -r "$sdk/XOpenGLDrv" "$xs"
     python3 -I "$tools/patch_xopengl.py" --light-sets "$xs"; python3 -I "$tools/patch_xopenglex.py" 469 "$xs"
-    flags=(-std=gnu++14 -fPIC -O2 -fsigned-char -fno-strict-aliasing -w -DUNICODE=1 -D_UNICODE=1 -D_REENTRANT=1 -DHAVE_PRAGMA_PACK=1 -DRELEASE -D_RELEASE -DNDEBUG
+    flags=(-std=gnu++14 -ffile-prefix-map="$sdk=sdk" -ffile-prefix-map="$src=src" -ffile-prefix-map="$outroot=out"
+           -fPIC -O2 -fsigned-char -fno-strict-aliasing -w -DUNICODE=1 -D_UNICODE=1 -D_REENTRANT=1 -DHAVE_PRAGMA_PACK=1 -DRELEASE -D_RELEASE -DNDEBUG
            -DSDLBUILD=1 -DSDL2BUILD=1 -DSDL3BUILD=0 -DUTGLR_UT_BUILD -DUTGLR_USES_ALPHABLEND=1 -DOLDUNREAL_TEXTURE_COMPRESSION=1 -DGPackage=LocalPackageName$name
            -I"$xs/Inc" -I"$xs/Src" -I"$src/common" -I"$src/XOpenGLDrvEX" -I"$sdk/Core/Inc" -I"$sdk/Engine/Inc" -I"$sdk/Render/Inc" -I"$sdk/External/glm" -I"$sdk/External")
     case "$platform" in
