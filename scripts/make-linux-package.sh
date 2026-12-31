@@ -3,7 +3,7 @@
 # (scripts/make-appimage.sh takes the zip's app/ folder as its AppDir).
 #
 #   scripts/make-linux-package.sh --game ut|unreal|ds9|khg|nab --arch amd64|arm64|x86 --payload DIR --top NAME --start NAME.sh \
-#       --desktop "Name.desktop" --id <tag and commit> --out FILE.zip [--readme FILE] [--extra FILE ...]
+#       --desktop "Name.desktop" --id <tag and commit> --out FILE.zip [--readme FILE] [--extra FILE ...] [--recomplauncher FILE]
 #
 # The payload holds our files only, laid out as the engine's folders expect them (System/UTPad.u, System64/UTPad.so ...): nothing
 # that OldUnreal publishes may be in it (the check below stops at a file whose bytes are in an OldUnreal patch we know of). The
@@ -12,15 +12,18 @@
 # The zip:
 #   <top>/<start>.sh, <desktop>      what the player starts (the script runs app/AppRun; the .desktop file starts the script)
 #   <top>/README.txt, <extra files>  the player's instructions, licenses
+#   <top>/recomplauncher.json        (--recomplauncher) how RecompLauncher sets the game up. It is in app/ too, which is the AppImage's top.
+#                                    The zip's names <start>.sh, not the AppImage; only this copy does: a Mac would take a file with an .sh for its own.
 #   <top>/app/AppRun, game.conf, game.id, setup/{ou-setup.sh,oldunreal.manifest}, game/ (the payload, .ou-arch, .payload-id)
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; repo="$(cd "$here/.." && pwd)"
-game=""; arch=""; payload=""; top=""; start=""; desktop=""; id=""; out=""; readme=""; extra=()
+game=""; arch=""; payload=""; top=""; start=""; desktop=""; id=""; out=""; readme=""; extra=(); rljson=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --game) game="$2"; shift ;; --arch) arch="$2"; shift ;; --payload) payload="$2"; shift ;; --top) top="$2"; shift ;;
     --start) start="$2"; shift ;; --desktop) desktop="$2"; shift ;; --id) id="$2"; shift ;; --out) out="$2"; shift ;;
     --readme) readme="$2"; shift ;; --extra) extra+=("$2"); shift ;;
+    --recomplauncher) rljson="$2"; shift ;;
     -h|--help) sed -n '2,/^set -euo/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;
     *) echo "unknown option $1" >&2; exit 2 ;;
   esac; shift
@@ -61,6 +64,17 @@ DESKTOP
 chmod 755 "$t/$desktop"
 [[ -z "$readme" ]] || cp "$readme" "$t/README.txt"
 for f in ${extra[@]+"${extra[@]}"}; do cp -a "$f" "$t/"; done
+if [[ -n "$rljson" ]]; then
+  install -m 644 "$rljson" "$t/app/recomplauncher.json"
+  python3 -I - "$rljson" "$t/recomplauncher.json" "$start" <<'PY'
+import json, sys
+src, dst, start = sys.argv[1:4]
+d = json.load(open(src, encoding="utf-8"))
+for k in ("start", "prepare"):
+    if k in d: d[k]["program"] = [start if p.endswith(".AppImage") else p for p in d[k]["program"]]
+with open(dst, "w", encoding="utf-8", newline="\n") as f: f.write(json.dumps(d, indent=2, ensure_ascii=False) + "\n")
+PY
+fi
 mkdir -p "$(dirname "$out")"; rm -f "$out"
 "$here/check-no-private-paths.sh" "$t"
 ( cd "$stage" && zip -X -y -q -r -9 "$out" "$top" )

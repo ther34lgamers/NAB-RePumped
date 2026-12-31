@@ -13,7 +13,7 @@
 # the engine up and starts the game. Layout and search paths: see tools/release_ini.py.
 #
 # What a zip contains (our files; scripts/check-no-oldunreal.sh stops the build if one is an OldUnreal file):
-#   Linux:   NerfArenaBlast-RePumped/{NerfArenaBlast.sh, "Nerf Arena Blast.desktop", README.txt, app/} (scripts/make-linux-package.sh: app/ is
+#   Linux:   NerfArenaBlast-RePumped/{NerfArenaBlast.sh, "Nerf Arena Blast.desktop", README.txt, recomplauncher.json, app/} (scripts/make-linux-package.sh: app/ is
 #            AppRun, the setup library and game/ = the payload; the AppImage is app/ in one file)
 #   Windows: NerfArenaBlast-RePumped/{"Nerf Arena Blast.exe" (src/launcher/windows/launcher.c + packaging/setup/ousetup.c: the setup and
 #            the start), payload/, Kit/ (python.org's embeddable Python 3.14.4 and the patch tools), README.txt, WHATS_NEW.md}; the setup
@@ -218,7 +218,7 @@ PY
   rm -f "${rel:?}/${name:?}.zip"
   if [[ $p == windows-x86 ]]; then
     [[ -f "$rel/launcher/Nerf Arena Blast.exe" ]] || { echo "missing the Windows launcher: run without --no-build" >&2; exit 1; }
-    cp "$rel/launcher/Nerf Arena Blast.exe" "$top/"
+    cp "$rel/launcher/Nerf Arena Blast.exe" "$GAME_FOLDER/recomplauncher.json" "$top/"
     # the Kit: python.org's embeddable Python (the patch tools are Python) and the tools; the payload stays beside the launcher
     mkdir -p "$dl" "$top/Kit/python" "$top/Kit/tools"
     pyz=python-3.14.4-embed-win32.zip
@@ -235,7 +235,7 @@ PY
     cp "$GAME_FOLDER/src/launcher/linux/NerfArenaBlast.sh" "$pay/"; chmod 755 "$pay/NerfArenaBlast.sh"
     cp "$GAME_FOLDER/WHATS_NEW.md" "$pay/WHATS_NEW.md"
     "$repo/scripts/make-linux-package.sh" --game nab --arch "$arch" --payload "$pay" --top NerfArenaBlast-RePumped --start NerfArenaBlast.sh \
-      --desktop "Nerf Arena Blast.desktop" --id "$version" --out "$rel/$name.zip" --readme "$top/README.txt"
+      --desktop "Nerf Arena Blast.desktop" --id "$version" --out "$rel/$name.zip" --readme "$top/README.txt" --recomplauncher "$GAME_FOLDER/recomplauncher.json"
   fi
   echo "   $(du -h "$rel/$name.zip" | cut -f1)  build/release/$name.zip"
   # Linux: the same as an AppImage (build/release/$name.AppImage)
