@@ -14,7 +14,7 @@
     }
   ],
   "prepare": {
-    "program": ["Nerf Arena Blast.exe", "NerfArenaBlast.AppImage"],
+    "program": ["Nerf Arena Blast.exe", "Nerf Arena Blast.app", "NerfArenaBlast.AppImage"],
     "args": ["--prepare", "--game-dir={input:game}"],
     "label": "OldUnreal's engine, with NAB RePumped's files",
     "done": ["{data}/game/setup-done.txt"],
@@ -29,7 +29,7 @@
     ]
   },
   "start": {
-    "program": ["Nerf Arena Blast.exe", "NerfArenaBlast.AppImage"],
+    "program": ["Nerf Arena Blast.exe", "Nerf Arena Blast.app", "NerfArenaBlast.AppImage"],
     "args": ["--game-dir={input:game}"],
     "opens": "game"
   },
@@ -75,6 +75,7 @@
     { "id": "saves", "label": "Player Profiles", "help": "Your career progress, high scores and controls.", "open": "saves" }
   ],
   "system": {
-    "linux": { "glibc": "2.17" }
+    "linux": { "glibc": "2.17" },
+    "macos": { "version": "11" }
   }
 }

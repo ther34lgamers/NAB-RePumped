@@ -8,7 +8,7 @@
 #   scripts/package-macos.sh <tag> [--no-build]
 #   -> build/macos/nab/release/<tag>/NerfArenaBlast-RePumped-<tag>-macos.dmg and its .sha256
 #
-# The disk image holds README.txt, WHATS_NEW.md, a link to Applications and "Nerf Arena Blast.app": 469e's app from
+# The disk image holds README.txt, WHATS_NEW.md, recomplauncher.json (RecompLauncher installs from the image; this copy has the Mac's renderers), a link to Applications and "Nerf Arena Blast.app": 469e's app from
 # OldUnreal's disk image (third_party/oldunreal-469e/dl, scripts/fetch-deps.sh --macos; SHA-256 of the image and of its
 # executable checked) with:
 #   Contents/MacOS/UnrealTournament   loads native modules (<Package>.dylib), keeps the player's files in ~/Library/Application
@@ -107,7 +107,7 @@ open(sys.argv[3], "w").write("".join(f"{o} {x} {y}\n" for o, x, y in runs))
 print(f"engine patch: {len(runs)} changes, {sum(len(x) // 2 for _, x, _ in runs)} bytes")
 PY
   commit="$(git rev-parse --short HEAD)"; [[ -z "$(git status --porcelain)" ]] || commit+="+changes"
-  exec env MAC_SYNC="${inputs[*]} $prep WHATS_NEW.md" MAC_ENV="UEM_COMMIT=$commit" \
+  exec env MAC_SYNC="${inputs[*]} $prep WHATS_NEW.md recomplauncher.json" MAC_ENV="UEM_COMMIT=$commit" \
     "$repo/scripts/macos/remote.sh" scripts/package-macos.sh "$@"
 fi
 
@@ -188,6 +188,17 @@ done
 mac_sign "$app" "${sign[@]}"
 
 cp WHATS_NEW.md "$top/WHATS_NEW.md"
+python3 -I - recomplauncher.json "$top/recomplauncher.json" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1], encoding="utf-8"))
+r = next(s for s in d["settings"] if s["id"] == "renderer")
+keep = [c for c in r["choices"] if not any(v.startswith(("SoftDrv.", "VulkanDrv.")) for v in c["set"].values())]      # not in the app
+metal = {k: "FruCoRe.FruCoReRenderDevice" for k in keep[0]["set"]}
+assert len(keep) == 3
+r["choices"] = keep + [{"label": "Metal", "set": metal}]
+r["help"] = "XOpenGL (pixel lighting) is the default. Metal is OldUnreal's own renderer for the Mac."
+with open(sys.argv[2], "w", encoding="utf-8", newline="\n") as f: f.write(json.dumps(d, indent=2, ensure_ascii=False) + "\n")
+PY
 cat > "$top/README.txt" <<EOF
 NAB RePumped for macOS ($tag): Nerf Arena Blast on OldUnreal's Unreal Tournament 469e engine
 ==============================================================================================
@@ -218,6 +229,7 @@ Playing
 Where things are
   Settings (Nerf469.ini, User469.ini), saves, logs and screenshots: ~/Library/Application Support/NAB RePumped. The game's
   files are linked from your folder into it.
+  Under RecompLauncher all of this is in its own folder for the game instead.
   To choose another game folder: open -a "Nerf Arena Blast" --args --choose-game-dir
 
 Built from commit $commit of the port source. OldUnreal's 469e: https://www.oldunreal.com

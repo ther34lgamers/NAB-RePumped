@@ -12,20 +12,30 @@
 # KingOfTheHill.ini, ...) are copied there once.
 #
 #   open "Nerf Arena Blast.app" --args --choose-game-dir     forget the remembered folder and ask again
+#   ... --game-dir=DIR                                       use this folder, without asking
 # Every other argument goes to the engine (default: the Arena lobby, RR-Amateur).
 #
 # The settings (Nerf469.ini, User469.ini) are made from the app's templates (tools/release_ini.py macos) at the first
 # start; sections a newer app's template has and the player's file lacks are added, nothing else is touched. Choosing another
 # renderer in Options sets [NabRePumped.Video] Relaunch=True and quits: the game is started again, in the lobby.
+#
+# Under RecompLauncher (recomplauncher.json) everything goes into the one folder RECOMPLAUNCHER_DATA names, laid out as on Linux and Windows:
+# <data>/game/RePumped is the folder above, and the player profiles (career progress and high scores) are <data>/profile/User469.ini.
+# The engine finds its folder through HOME, so it gets <data>/engine-home, where Library/Application Support/NAB RePumped is a link to the former.
+# --prepare is the launcher's setup step (scripts/macos/ou-setup.sh): the work below without a window, then <data>/game/setup-done.txt.
 contents="$(cd "$(dirname "$0")/.." && pwd)"
 appdir="$(dirname "$(dirname "$contents")")"   # the folder the app is in (the setup app, scripts/macos/ou-setup.sh, names its own: --app-dir)
 . "$contents/Resources/progress.sh"             # the first start's window (tools/macos/progress.sh)
 engine="$contents/MacOS/UnrealTournament"; appsys="$contents/MacOS/System"
 data="$HOME/Library/Application Support/NAB RePumped"
+rl="${RECOMPLAUNCHER_DATA:-}"; rl="${rl%/}"; prepare=0
+[[ -n "$rl" ]] && data="$rl/game/RePumped"
 stamp="$data/System/MacGameFolder.txt"; ini="$data/System/Nerf469.ini"; userini="$data/System/User469.ini"
+[[ -n "$rl" ]] && userini="$rl/profile/User469.ini"
 TITLE="Nerf Arena Blast"
 
 say() {
+  [[ $prepare == 1 ]] && { echo "$1"; return 0; }              # (the launcher shows what the step printed last)
   [[ -n "${UEM_TEST_INSERT:-}" ]] && { echo "dialog: ${1:-choose folder}" >&2; return 1; }   # (tests: no dialogs on the screen)
   osascript - "$1" >/dev/null 2>&1 <<'EOF' || echo "$1" >&2
 on run argv
@@ -62,20 +72,34 @@ valid() {
   [[ -n "$sys" && -n "$maps" && -n "$(ci "$sys" nerfi.u)" && -n "$(ci "$maps" rr-amateur.nrf)" ]]
 }
 
-choose=0; args=()
+choose=0; explicit=""; args=()
 for a in "$@"; do
   case "$a" in
     --choose-game-dir) choose=1 ;;
+    --game-dir=*) explicit="${a#--game-dir=}" ;;
+    --prepare) prepare=1; export OU_PLAIN=1 ;;
+    --accept-download) ;;                          # (scripts/macos/ou-setup.sh)
     --app-dir=*) appdir="${a#--app-dir=}" ;;
     -psn_*) ;;                                     # (old Finder's process serial number)
     *) args+=("$a") ;;
   esac
 done
 mkdir -p "$data/System" "$data/Maps" "$data/Textures" "$data/Sounds" "$data/Music" || { say "Cannot create $data."; exit 1; }
+if [[ -n "$rl" ]]; then
+  support="$rl/engine-home/Library/Application Support"
+  mkdir -p "$support" "$rl/profile" && ln -sfn "../../../game/RePumped" "$support/NAB RePumped" || { say "Cannot create $support."; exit 1; }
+fi
 
 # ---- the player's game folder
 gamedir=""
-[[ $choose == 0 && -f "$stamp" ]] && gamedir="$(head -1 "$stamp")"
+if [[ -n "$explicit" ]]; then
+  gamedir="${explicit%/}"
+  valid "$gamedir" || {
+    [[ $prepare == 1 ]] && { echo "wrong-input game That folder doesn't have Nerf Arena Blast's files. Choose the one with System, Maps, Textures and Sounds."; exit 1; }
+    say "$explicit has no Nerf Arena Blast (System with NerfI.u, Maps with RR-Amateur.nrf, Textures, Sounds)."; exit 1; }
+elif [[ $prepare == 1 ]]; then say "No game folder: the setup step needs --game-dir=<folder with System, Maps, Textures and Sounds>."; exit 1; fi
+[[ "${OU_CHECK_ONLY:-0}" == 1 ]] && exit 0         # (ou-setup.sh --prepare: only whether the folder is the game)
+[[ -z "$gamedir" && $choose == 0 && -f "$stamp" ]] && gamedir="$(head -1 "$stamp")"
 if [[ -n "$gamedir" ]] && ! valid "$gamedir"; then gamedir=""; fi
 if [[ -z "$gamedir" && $choose == 0 ]]; then
   for b in "Nerf Arena Blast" NerfArenaBlast; do
@@ -131,7 +155,8 @@ fi
 
 # ---- settings
 [[ -f "$ini" ]] || cp "$appsys/RePumpedDefault.ini" "$ini" || { say "Could not create $ini."; exit 1; }
-[[ -f "$userini" ]] || cp "$appsys/RePumpedDefUser.ini" "$userini" || { say "Could not create $userini."; exit 1; }
+# (not in the setup step: RecompLauncher brings a cloud save back only where there is no profile yet)
+[[ -f "$userini" || $prepare == 1 ]] || cp "$appsys/RePumpedDefUser.ini" "$userini" || { say "Could not create $userini."; exit 1; }
 # sections a newer template has and the player's file lacks: added whole (as the Linux launcher does)
 add=$(awk 'NR == FNR { if ($0 ~ /^\[/) { s = tolower($0); sub(/\r$/, "", s); have[s] = 1 } next }
            /^\[/ { s = tolower($0); sub(/\r$/, "", s); take = !(s in have) }
@@ -146,6 +171,11 @@ while IFS= read -r sysd; do
   done
 done < <(ci "$gamedir" system)
 
+if [[ $prepare == 1 ]]; then
+  printf '%s\n' "${OU_SETUP_ID:-}" > "$rl/game/setup-done.txt" || { say "Could not write $rl/game/setup-done.txt."; exit 1; }
+  echo "progress 1 Ready"; exit 0
+fi
+
 # [NabRePumped.Video] Relaunch: read it, or set it to False
 relaunch_set() {
   awk 'BEGIN{s=0} /^\[/{s=($0 ~ /^\[NabRePumped\.Video\]/)} s && /^Relaunch=/{print; exit}' "$ini" | grep -qi '^Relaunch=True'
@@ -158,6 +188,7 @@ relaunch_clear() {
 [[ -n "${UEM_TEST_INSERT:-}" ]] && export DYLD_INSERT_LIBRARIES="$UEM_TEST_INSERT"   # (tests: /bin/bash drops DYLD_ variables)
 [[ ${#args[@]} -eq 0 ]] && args=(RR-Amateur)
 prog_done
+[[ -n "$rl" ]] && export HOME="$rl/engine-home"      # (the engine's folder: above)
 while :; do
   relaunch_clear
   # (quoted: the engine joins its arguments into one command line, and ~/Library/Application Support has a space)

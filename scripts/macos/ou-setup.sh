@@ -16,6 +16,11 @@
 # the same window, fd 3, its part of the bar after OU_PROG_FROM) and starts the engine. A newer setup app of ours puts the
 # kept files back and adds its own files again: no new download unless OldUnreal's disk image changes.
 #
+# Under RecompLauncher (recomplauncher.json) RECOMPLAUNCHER_DATA names the one folder a game may write to: the engine folder is
+# <data>/engine then. Its setup step, --prepare --game-dir=DIR [--accept-download], does the first start's work without a window or a
+# question: "progress 0.40 text" lines, the download only with --accept-download (the player's tick), "progress 1 Already built" when there
+# is nothing to do. The game's start script writes <data>/game/setup-done.txt last; it is removed here first.
+#
 # For tests: OU_NO_GUI=1 (no dialogs, the steps on stderr; also under UEM_TEST_INSERT), OU_ASSUME_YES=1, OU_LOCAL_DIR=<folder with
 # the disk image> (copied, not downloaded), OU_SETUP_ONLY=1 (stop when the game's app is in place; prints its path).
 here="$(cd "$(dirname "$0")/.." && pwd)"                       # this app's Contents
@@ -24,9 +29,14 @@ ou="$here/Resources/ou"
 # shellcheck source=/dev/null
 . "$ou/setup.conf"                                            # OU_NAME OU_TITLE OU_WHAT OU_ENGINE_DIR OU_FILE OU_SHA OU_BYTES OU_URL OU_INNER OU_EXE OU_EXE_SHA OU_ID
 ED="$HOME/Library/Application Support/$OU_ENGINE_DIR"; app="$ED/$OU_NAME.app"; work="$ED/setup-work"
+EDname="~/Library/Application Support/$OU_ENGINE_DIR"
+prepare=0; accept=0; rl="${RECOMPLAUNCHER_DATA:-}"; rl="${rl%/}"
+if [[ -n "$rl" ]]; then ED="$rl/engine"; EDname="$ED"; app="$ED/$OU_NAME.app"; work="$ED/setup-work"; fi
+for a in "$@"; do case "$a" in --prepare) prepare=1; export OU_PLAIN=1 ;; --accept-download) accept=1 ;; esac; done
 nogui=0; [[ -n "${OU_NO_GUI:-}${UEM_TEST_INSERT:-}" ]] && nogui=1
 
 say() {
+  [[ $prepare == 1 ]] && { echo "$1"; return 0; }              # (the launcher shows what the step printed last)
   [[ $nogui == 1 ]] && { echo "dialog: $1" >&2; return 0; }
   osascript - "$1" "$OU_TITLE" >/dev/null 2>&1 <<'EOF' || echo "$1" >&2
 on run argv
@@ -44,15 +54,18 @@ EOF
 }
 win=0
 prog() {   # prog <percent of the whole first start> <status>
+  if [[ $prepare == 1 ]]; then printf 'progress 0.%02d %s\n' "$1" "$2"; return 0; fi
   if [[ $nogui == 1 ]]; then echo "progress: $1 $2" >&2; return 0; fi
   if [[ $win == 0 ]]; then exec 3> >("$here/MacOS/ouprogress" "$OU_TITLE" 3>&-); win=1; fi
   printf '%s\t%s\n' "$1" "$2" >&3 2>/dev/null || true
 }
 mnt=""
-cleanup() { [[ -n "$mnt" ]] && hdiutil detach -quiet -force "$mnt" 2>/dev/null; rm -rf "${work:?}"; }
+cleanup() { [[ -n "$mnt" || -d "$work/mnt" ]] && hdiutil detach -quiet -force "${mnt:-$work/mnt}" 2>/dev/null; rm -rf "${work:?}"; }
 fail() {
   [[ $win == 1 ]] && exec 3>&-
-  cleanup; say "The setup of $OU_TITLE did not finish: $1
+  cleanup
+  [[ $prepare == 1 ]] && { say "The setup of $OU_TITLE did not finish: $1"; exit 1; }
+  say "The setup of $OU_TITLE did not finish: $1
 
 Nothing was changed outside $ED. Start the app again to retry."
   exit 1
@@ -62,14 +75,25 @@ mb() { echo $(( ($1 + 524288) / 1048576 )); }
 
 ready() { [[ -x "$app/Contents/MacOS/Launcher" && "$(cat "$ED/installed/id" 2>/dev/null)" == "$OU_ID" ]]; }
 
+if [[ $prepare == 1 ]]; then
+  [[ -n "$rl" ]] || { say "--prepare is RecompLauncher's setup step: it needs RECOMPLAUNCHER_DATA."; exit 1; }
+  ready && [[ "$(cat "$rl/game/setup-done.txt" 2>/dev/null)" == "$OU_ID" ]] && { echo "progress 1 Already built"; exit 0; }
+  rm -f "$rl/game/setup-done.txt"
+  OU_CHECK_ONLY=1 /bin/bash "$ou/payload/Contents/Resources/launch.sh" "$@" || exit 1      # (the game folder, before the download)
+fi
+export OU_SETUP_ID="$OU_ID"
+
 if ! ready; then
   mkdir -p "$ED" || fail "cannot create $ED."
   update=0; [[ -d "$app" && -d "$ED/stock" && "$(cat "$ED/installed/sha" 2>/dev/null)" == "$OU_SHA" ]] && update=1
-  if [[ $update == 0 ]]; then
+  if [[ $update == 0 && $prepare == 1 ]]; then
+    [[ $accept == 1 ]] || {
+      say "Setup has to download OldUnreal's $OU_WHAT from github.com/OldUnreal. Turn that download on in the setup screen and press Set Up again."; exit 1; }
+  elif [[ $update == 0 ]]; then
     ask "The first start sets up the game's engine, once:
 
   - downloads OldUnreal's $OU_WHAT for macOS from github.com/OldUnreal (about $(mb "$OU_BYTES") MB) and checks it against its checksum (this app carries none of OldUnreal's files: they may not be redistributed),
-  - installs it into ~/Library/Application Support/$OU_ENGINE_DIR, adds this app's files and deletes the download.
+  - installs it into $EDname, adds this app's files and deletes the download.
 
 It needs an internet connection. Continue?" || exit 1
   fi
