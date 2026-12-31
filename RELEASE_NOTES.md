@@ -1,13 +1,40 @@
+# NAB RePumped v0.1.14
+
+Nerf Arena Blast (1999) on OldUnreal's Unreal Tournament 469e engine, for Windows, Linux, macOS and Android. `WHATS_NEW.md` in the desktop packages lists everything that differs from the original.
+
+## Downloads
+
+| System | File |
+|---|---|
+| Windows 10 or 11 | `NerfArenaBlast-RePumped-20261230-v0.1.14-windows-x86.zip` |
+| Linux x86-64 | `NerfArenaBlast-RePumped-20261230-v0.1.14-linux-amd64.zip` or `.AppImage` |
+| Linux ARM64 | `NerfArenaBlast-RePumped-20261230-v0.1.14-linux-arm64.zip` or `.AppImage` |
+| macOS 11 or newer (Apple silicon and Intel) | `NerfArenaBlast-RePumped-v0.1.14-macos.dmg` |
+| Android 10 or newer (64-bit ARM, Intel and AMD Chromebooks) | `NAB-RePumped-v0.1.14-android-arm64-x86_64.apk` |
+
+## New in this release
+
+- **RecompLauncher support** on Windows, Linux and macOS: Easy Setup, renderer and window settings, backups and cloud saves (see Installation).
+- **Cloud saves** cover the player profiles (career progress, high scores and controls) and the saved games. Windows, Linux and macOS keep them in the same places, so they can share them. The Android app lets RecompLauncher copy its saves too; they stay separate from the ones on a computer.
+- `--game-dir=<folder>` names your Nerf Arena Blast folder without asking, now on macOS too. On Windows it no longer replaces the lobby as the map the game starts in.
+
 ## Requirements
 
 - Your own **Nerf Arena Blast** (a retail CD install or the community pack): its System, Maps, Sounds, Textures and Help folders, and Music if you have one. No download contains game files or any of OldUnreal's files: the first start downloads OldUnreal's 469e patch from OldUnreal (an internet connection, once).
 - **Windows:** Windows 10 or 11 (the 32-bit engine runs on 64-bit Windows); the game folder must be writable (not under `Program Files`).
 - **Linux x86-64:** glibc 2.14 or newer, SDL2 and OpenAL (Debian/Ubuntu: `sudo apt install libsdl2-2.0-0 libopenal1`), and for the first start curl or wget, tar and bzip2.
 - **Linux ARM64** (for example Raspberry Pi 4/5 or ARM laptops): glibc 2.17 or newer, SDL2 and OpenAL, and the same tools for the first start.
-- Optional: the separate **Nerf-Materials** pack for materials (relief and reflections); without it they are off.
 - **macOS:** macOS 11 or newer on Apple silicon or Intel, an internet connection for the first start, and your Nerf Arena Blast folder (System, Maps, Textures, Sounds, and Music if it has one; the installed game or a community pack, copied from a PC).
 
 ## Installation
+
+### With RecompLauncher (Windows, Linux, macOS)
+
+1. Add NAB RePumped to [RecompLauncher](https://recomplauncher.com), from this page or from the file for your system.
+2. In Easy Setup, choose your Nerf Arena Blast folder, turn on "Download OldUnreal's 469e patch" and press Set Up.
+3. Press Play. Everything stays in the launcher's folder for the game; your Nerf Arena Blast folder is only read and has to stay where it is.
+
+Or install it by hand, as below.
 
 ### Windows
 
@@ -32,23 +59,23 @@ The disk image's `README.txt` has the details; `open -a "Nerf Arena Blast" --arg
 
 ### Android
 
-Install NAB-RePumped-v0.1.10-android-arm64-x86_64.apk (over an older version: settings are kept).
-Copy your game's System, Maps, Sounds, Textures (and Music) folders to the device, for example to /sdcard/NerfArenaBlast.
-Open NAB RePumped: tap Grant "All files access", enter the folder if it is not /sdcard/NerfArenaBlast, tap Save location and check data (it should say READY), then Play.
-Optional, for the larger textures: copy Nerf-Materials' System folder into the game folder, then unpack NAB-RePumped-4x-20261202-android.zip there, so that all their files land in its System folder. To remove the larger textures, delete System/NabHD_*.u and System/NabHD.txt.
-On an Intel or AMD Chromebook (also ARM ones): turn on Android apps, copy the folder into Play files in the Files app (Android sees it as /sdcard), turn on Settings > About ChromeOS > Developers > Linux development environment > Develop Android apps > Enable ADB debugging, and install the APK from the Linux terminal with adb install <apk>.
+1. Install `NAB-RePumped-v0.1.14-android-arm64-x86_64.apk`.
+2. Copy your game's System, Maps, Sounds, Textures (and Music) folders to the device, for example to /sdcard/NerfArenaBlast.
+3. Open NAB RePumped: tap Grant "All files access", enter the folder if it is not /sdcard/NerfArenaBlast, tap Save location and check data (it should say READY), then Play.
+4. On an Intel or AMD Chromebook (also ARM ones): turn on Android apps, copy the folder into Play files in the Files app (Android sees it as /sdcard), turn on Settings > About ChromeOS > Developers > Linux development environment > Develop Android apps > Enable ADB debugging, and install the APK from the Linux terminal with adb install <apk>.
 
 Later starts go straight into the game; the setup screen comes back after a crash, and with a long press on the app icon > Setup. The renderer and the resolution are in Options > General.
 
 
 ## Known issues
 
-- **The Mac app was tested on one Mac,** an M1 with macOS 27, natively (arm64), not on an Intel Mac or under Rosetta, nor on macOS 11 to 26. Its Cancel button and an update from one release to the next were not tried on a Mac. Reports are welcome.
+- **RecompLauncher support is new:** its setup step was run on Linux x86-64, on a Mac and under Wine, but not yet from RecompLauncher itself, and cloud saves have not been tried with it. Reports are welcome.
+- **The Mac app was tested on one Mac,** an M1 with macOS 27, natively (arm64), not on an Intel Mac or under Rosetta, nor on macOS 11 to 26. Its Cancel button was not tried on a Mac. Reports are welcome.
 - The Mac app is signed ad hoc, not notarized: macOS asks once (step 2 above).
-- **The first start has not been run on a real Windows PC or on Linux ARM64 / 32-bit x86 hardware:** Windows was run under Wine, the Linux ARM64 and x86 packages are built the same way but were not started. The zenity and kdialog progress dialogs were not looked at (the terminal output was). Reports are welcome.
+- **The first start has not been run on a real Windows PC or on Linux ARM64 hardware:** Windows was run under Wine, and the Linux ARM64 packages are built the same way as the x86-64 ones but were not started. The zenity and kdialog progress dialogs were not looked at (the terminal output was). Reports are welcome.
 - **The download from OldUnreal:** if their release page moves or changes a file, the first start stops at the checksum and says so; the package then needs an update.
-- **Intel and AMD Chromebooks have not been tried:** the x86-64 build was checked on Android's x86-64 emulator and on a PC (see Changes), not on a real Chromebook. Reports are welcome.
-- A preview release: tested on Linux, under Wine and on Android devices (a Lenovo tablet, a Retroid Pocket, a Xiaomi tablet and an NVIDIA SHIELD TV). Windows has not been tested on real hardware, nor its gamepad backend.
+- **Intel and AMD Chromebooks have not been tried:** the x86-64 build was checked on Android's x86-64 emulator and on a PC, not on a real Chromebook. Reports are welcome.
+- A preview release: earlier builds were tested on Linux, under Wine and on Android devices (a Lenovo tablet, a Retroid Pocket, a Xiaomi tablet and an NVIDIA SHIELD TV). This build of the Android app has not been run on a device yet. Windows has not been tested on real hardware, nor its gamepad backend.
 - Pixel lighting was looked at in a few arenas on two Android devices, not in long matches; on the desktop it was checked in DS9 The Fallen and Unreal Tournament, which have the same library, not in NAB itself, and its Linux ARM64 and Windows libraries have not been run on real hardware.
 - XOpenGL on Linux ARM64 is untested on real hardware, so OpenGL is the default there.
 - Rumble on the 8BitDo Ultimate 2 over Bluetooth does not work yet.
