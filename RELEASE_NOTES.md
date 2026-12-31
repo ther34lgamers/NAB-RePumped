@@ -20,7 +20,7 @@ Nerf Arena Blast (1999) on OldUnreal's Unreal Tournament 469e engine, for Window
 
 ## Requirements
 
-- Your own **Nerf Arena Blast** (a retail CD install or the community pack): its System, Maps, Sounds, Textures and Help folders, and Music if you have one. No download contains game files or any of OldUnreal's files: the first start downloads OldUnreal's 469e patch from OldUnreal (an internet connection, once).
+- Your own **Nerf Arena Blast** (a retail CD install or the community pack): its System, Maps, Sounds, Textures and Help folders, and Music if you have one. No download contains game files. On Windows, Linux and macOS the first start downloads OldUnreal's 469e patch from OldUnreal (an internet connection, once); the Android app comes with the engine in it.
 - **Windows:** Windows 10 or 11 (the 32-bit engine runs on 64-bit Windows); the game folder must be writable (not under `Program Files`).
 - **Linux x86-64:** glibc 2.14 or newer, SDL2 and OpenAL (Debian/Ubuntu: `sudo apt install libsdl2-2.0-0 libopenal1`), and for the first start curl or wget, tar and bzip2.
 - **Linux ARM64** (for example Raspberry Pi 4/5 or ARM laptops): glibc 2.17 or newer, SDL2 and OpenAL, and the same tools for the first start.

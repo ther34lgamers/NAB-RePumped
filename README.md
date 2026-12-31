@@ -2,7 +2,7 @@
 
 Nerf Arena Blast (1999) on OldUnreal's Unreal Tournament 469e engine, for Windows, Linux, macOS and Android. The maps, characters, weapons and game modes are the original ones, read from your own copy; the original's game code runs on the newer engine with its own additions intact. By the real gamers.
 
-You need your own copy of Nerf Arena Blast. Nothing of the original is in this repository or in any download, and nothing of OldUnreal's either: they don't allow redistributing their patch, so the first start downloads it straight from OldUnreal's GitHub page, checks it against a pinned SHA-256 and sets it up. That needs an internet connection, once.
+You need your own copy of Nerf Arena Blast. Nothing of the original is in this repository or in any download. The desktop downloads hold nothing of OldUnreal's either: the first start downloads their patch straight from OldUnreal's GitHub page, checks it against a pinned SHA-256 and sets it up. That needs an internet connection, once. The Android app comes with the engine in it.
 
 <a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 
@@ -63,4 +63,4 @@ The Windows, Linux and macOS downloads carry a `recomplauncher.json`, so [Recomp
 
 ## Licences
 
-The port's own work is under `LICENSE` (noncommercial, attribution). OldUnreal's patch keeps its own terms; its notices arrive with the download. The renderer and engine sources we build carry their own licenses, which travel with them. `RecompSaveDoor.java` in the Android app is from RecompLauncher (MIT, the notice is in the file). No game content belongs in this repository, ever: not the original's files, and not anything made from them.
+The port's own work is under `LICENSE` (noncommercial, attribution). OldUnreal's patch keeps its own terms; its notices arrive with the download, and are in the Android app (Setup, Licenses) with those of the libraries it carries. The renderer and engine sources we build carry their own licenses, which travel with them. `RecompSaveDoor.java` in the Android app is from RecompLauncher (MIT, the notice is in the file). No game content belongs in this repository, ever: not the original's files, and not anything made from them.

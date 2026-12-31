@@ -81,6 +81,7 @@ public class MainActivity extends Activity {
         root.addView(button("Play (GPU renderer)", v -> play("gpu", true)));
         root.addView(button("Play (software renderer)", v -> play("soft", true)));
         root.addView(button("Start server", v -> startServer()));
+        root.addView(button("Licenses", v -> licenses()));
         status = new TextView(this); status.setTextSize(12); status.setTypeface(android.graphics.Typeface.MONOSPACE); status.setTextIsSelectable(true); root.addView(status);
         ScrollView sv = new ScrollView(this); sv.addView(root); setContentView(sv);   // one scrolling page: the details stay reachable on small screens
         if (details != null && !details.trim().isEmpty()) status.setText(details.trim() + "\n\n");
@@ -88,6 +89,25 @@ public class MainActivity extends Activity {
         if (in.getStringExtra("data") != null) { path.setText(in.getStringExtra("data")); GameLayout.setDataRoot(this, in.getStringExtra("data")); }
         if (in.getBooleanExtra("start", false)) startServer();
         else check();                                                             // show the data folder's state right away
+    }
+
+    /** The licenses of the app and of the libraries in it (assets/licenses, tools/android_payload.py): a list, then the text chosen. */
+    void licenses() {
+        final String[] names = GameLayout.assetList(this, "licenses"), shown = new String[names.length]; java.util.Arrays.sort(names);
+        for (int i = 0; i < names.length; i++) shown[i] = names[i].replaceFirst("\\.txt$", "");
+        new android.app.AlertDialog.Builder(this).setTitle("Licenses").setNegativeButton("Close", null).setItems(shown, (d, i) -> {
+            java.util.List<String> lines = new java.util.ArrayList<>();
+            try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(getAssets().open("licenses/" + names[i]), "UTF-8"))) { String l; while ((l = r.readLine()) != null) lines.add(l); }
+            catch (java.io.IOException e) { lines.add(e.toString()); }
+            ListView text = new ListView(this); text.setDivider(null);         // a line per row: these are up to 5000 lines long
+            text.setAdapter(new ArrayAdapter<String>(this, 0, lines) {
+                @Override public View getView(int at, View old, android.view.ViewGroup parent) {
+                    TextView t = old != null ? (TextView) old : new TextView(MainActivity.this);
+                    t.setTextSize(12); t.setPadding(32, 0, 32, 0); t.setText(getItem(at)); return t;
+                }
+            });
+            new android.app.AlertDialog.Builder(this).setTitle(shown[i]).setView(text).setNegativeButton("Back", (x, y) -> licenses()).show();
+        }).show();
     }
 
     // ---- the data folder: a folder browser (FolderBrowser) over the device's storage ----

@@ -66,11 +66,67 @@ def stage_assets(assets, engine, built, game):
     print(f"assets: {len(os.listdir(os.path.join(assets, 'packages')))} rebuilt packages, {len(lines)} expected data files")
 
 
-def licenses(assets):
-    """Our license, the GPU renderers' (it asks to come with every copy) and that of OldUnreal's SDK, which our modules are built with."""
-    shutil.copyfile(os.path.join(GAME_FOLDER, "LICENSE"), os.path.join(assets, "LICENSE.txt"))
-    shutil.copyfile(os.path.join(root, "src/native/NabGpuDrv/LICENSE"), os.path.join(assets, "NabGpuDrv-LICENSE.txt"))
-    shutil.copyfile(os.path.join(root, "third_party/oldunreal-469e/sdk/LICENSE.md"), os.path.join(assets, "OldUnreal-LICENSE.md"))
+PATCH_LIBS = ("libfmod", "libmpg123", "libsndfile", "libxmp")      # from OldUnreal's patch, not the sysroot: its LICENSE.md has their notices
+
+
+def notices(sysroot, manifest):
+    """[(source package, version, copyright text)] of the libraries the manifest takes from the sysroot (Ubuntu packages). Stops when a
+    library's package or copyright file is not found: none may ship without its notice."""
+    import gzip
+    doc = os.path.join(sysroot, "usr/share/doc"); out = {}
+    own = {"libc6": ("libc.so", "libm.so", "libdl.so", "libpthread.so", "librt.so"), "libpulse0": ("libpulsecommon",),
+           "gcc": ("libgcc_s", "libstdc++", "libatomic"), "": PATCH_LIBS}
+    for l in open(manifest):
+        kind, _, name = l.split()
+        if kind == "mod": continue
+        base, ver = (name.split(".so.") + [""])[:2]; base = base.lower()
+        pkg = "libc6" if kind == "gconv" else next((k for k, v in own.items() if name.startswith(v)), base + ("-" if base[-1].isdigit() else "") + ver)
+        if not pkg: continue
+        if pkg == "gcc":
+            out["gcc-16"] = ("", open(os.path.join(root, "packaging/licenses/gcc-16.copyright"), encoding="utf-8", errors="replace").read()); continue
+        d = next((os.path.join(doc, n) for n in (pkg, pkg + "t64") if os.path.isfile(os.path.join(doc, n, "copyright"))), None)
+        if d is None: sys.exit(f"no copyright file for {name} (package {pkg}) in {doc}")
+        src, ver = "mesa", ""                                          # (libgbm1's changelog is in another package)
+        if os.path.exists(os.path.join(d, "changelog.Debian.gz")):
+            src, ver = re.match(r"(\S+) \((.*?)\)", gzip.open(os.path.join(d, "changelog.Debian.gz"), "rt", encoding="utf-8", errors="replace").readline()).groups()
+        out[src] = (ver, open(os.path.join(d, "copyright"), encoding="utf-8", errors="replace").read())
+    return sorted((s, v, c) for s, (v, c) in out.items())
+
+
+def licenses(assets, sysroot, manifest):
+    """assets/licenses: our license, those of the parts we did not write and the license texts they name (the setup screen's Licenses
+    button shows them)."""
+    d = os.path.join(assets, "licenses"); shutil.rmtree(d, ignore_errors=True); os.makedirs(d)
+    put = lambda name, text: open(os.path.join(d, name), "w", encoding="utf-8").write(text)
+    read = lambda p: open(os.path.join(root, p), encoding="utf-8", errors="replace").read()
+    put("1 NAB RePumped.txt", open(os.path.join(GAME_FOLDER, "LICENSE"), encoding="utf-8").read())
+    put("2 NabGpuDrv and AXOpenGLDrv.txt", read("src/native/NabGpuDrv/LICENSE"))       # (it asks to come with every copy)
+    put("3 SoftDrv.txt", read("src/native/SoftDrv/LICENSE"))
+    put("4 OldUnreal SDK.txt", read("third_party/oldunreal-469e/sdk/LICENSE.md"))
+    put("5 OldUnreal patch.txt", read("third_party/oldunreal-469e/patch-linux-arm64/LICENSE.md"))
+    door = open(os.path.join(GAME_FOLDER, "android/app/src/main/java/com/recomplauncher/savedoor/RecompSaveDoor.java"), encoding="utf-8").read()
+    put("6 RecompLauncher save door.txt", "\n".join(re.sub("^// ?", "", l) for l in door.split("\n\n")[0].split("\n") if l.startswith("//")) + "\n")
+    libs = notices(sysroot, manifest); line = "=" * 78
+    where = lambda s, v: f"https://launchpad.net/ubuntu/+source/{s}" + (f"/{v}" if v else "")
+    put("7 Libraries.txt", f"""The engine runs on the GNU C Library and other free libraries, taken as Ubuntu 26.04 "resolute" builds them (arm64 and amd64). They are
+separate files in the app. The complete source of each package is at the address beside it (where no version is given, the one listed there
+for resolute). Only the GNU C Library is changed (libc and the loader): system calls Android does not allow are answered inside it. The
+program that makes the change is in "8 Changes to the GNU C Library". This software is distributed WITHOUT ANY WARRANTY. The license texts
+the notices name are the other files here.
+
+Four more are the builds in OldUnreal's patch, unchanged; "5 OldUnreal patch" has its notices. The sources of the free ones:
+  mpg123 1.31.2       https://mpg123.org/download/mpg123-1.31.2.tar.bz2
+  libsndfile 1.2.0    https://github.com/libsndfile/libsndfile/releases/tag/1.2.0
+  libxmp              https://github.com/libxmp/libxmp
+
+""" + "".join(f"  {s} {v}\n      {where(s, v)}\n" for s, v, _ in libs) + "".join(f"\n{line}\n{s} {v}\n{line}\n\n{c.strip()}\n" for s, v, c in libs))
+    put("8 Changes to the GNU C Library.txt", read("tools/patch_glibc_android.py"))
+    texts = os.path.join(root, "packaging/licenses")
+    for n in sorted(os.listdir(texts)):
+        if n.endswith(".txt"): shutil.copyfile(os.path.join(texts, n), os.path.join(d, n))
+    for old in ("LICENSE.txt", "NabGpuDrv-LICENSE.txt", "OldUnreal-LICENSE.md"):       # (where a build before this put them)
+        if os.path.exists(os.path.join(assets, old)): os.remove(os.path.join(assets, old))
+    print(f"assets: licenses of {len(libs)} library packages")
 
 
 def softdrv_source(out):
@@ -143,7 +199,7 @@ def main():
     stage_assets(assets, a.engine, os.path.join(root, "build/out-merged"), os.environ.get("NAB_GAME_DIR", os.path.expanduser("~/Games/Nerf Arena Blast")))
     subprocess.run([sys.executable, os.path.join(GAME_FOLDER, "tools/android_icon.py")], check=True)       # launcher icon from the player's nerf.exe (android/app/src/nab-res)
     src_zip = os.path.join(assets, "SoftDrv-source.zip")
-    licenses(assets)
+    licenses(assets, sysr, os.path.join(assets, manifest_name))
     if a.with_client: softdrv_source(src_zip)                       # the client packages SoftDrv.so
     elif os.path.exists(src_zip): os.remove(src_zip)
     tot = sum(os.path.getsize(os.path.join(jni, f)) for f in os.listdir(jni))
