@@ -16,6 +16,7 @@
 	empty name) is mapped to System.ini too.
 =============================================================================*/
 
+#include <stdio.h>
 #include "Core.h"
 #include "GamepadBackend.h"
 #include "MacStaticModule.h"
@@ -65,6 +66,19 @@ void UNabNatives::execSetTrace( FFrame& Stack, RESULT_DECL )
 	P_GET_INT(Dynamic);
 	P_FINISH;
 	// NAB used this for its UnrealScript trace filter; there is nothing to configure here.
+	// NAB RePumped: the topic NabTextInput is the menu saying that an edit box has the keyboard focus (Depth 1) or lost it (0), and
+	// where the box ends on the screen (Dynamic, thousandths of its height): WindowConsole.NabTextInput. Where NAB_TEXT_FILE is set
+	// (the Android app), it is written there as "<0|1> <thousandths>", and the app shows or hides the on-screen keyboard.
+	if( Topic==TEXT("NabTextInput") )
+	{
+		const char* Path = getenv("NAB_TEXT_FILE");
+		if( Path && *Path )
+		{
+			char Tmp[1024]; snprintf( Tmp, sizeof(Tmp), "%s.tmp", Path );
+			FILE* F = fopen( Tmp, "w" );
+			if( F ) { fprintf( F, "%d %d\n", Depth ? 1 : 0, Dynamic ); fclose( F ); rename( Tmp, Path ); }
+		}
+	}
 }
 IMPLEMENT_FUNCTION( UNabNatives, 737, execSetTrace );
 

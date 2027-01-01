@@ -31,6 +31,8 @@ var globalconfig byte ConsoleKey;
 var config EInputKey UWindowKey;
 var UWindowConsoleWindow ConsoleWindow;
 var float MenuScale;   // NAB RePumped: menu size factor in effect (NabUIScale); 1 until the first frame
+var bool bNabTextInput;   // NAB RePumped: an edit box has the keyboard focus, and the platform was told (NabTextInput)
+var int NabTextInputAt;   // where that box ends, in thousandths of the screen's height
 
 function ResetUWindow()
 {
@@ -265,6 +267,35 @@ function LaunchUWindow()
 	GotoState('UWindow');
 }
 
+// NAB RePumped: tells the platform while an edit box that can be typed in has the keyboard focus, and where it is on the screen
+// (SetTrace with the topic NabTextInput: NabCompat writes it where the Android app reads it, and the app shows the on-screen
+// keyboard when no keyboard is connected; everywhere else nothing happens). Called every frame the windows are drawn; it only
+// reports a change.
+function NabTextInput()
+{
+	local UWindowEditBox Box;
+	local float X, Y;
+	local int At;
+	local bool bWant;
+
+	if ( Root != None && (bUWindowActive || bQuickKeyEnable) )
+		Box = UWindowEditBox(Root.KeyFocusWindow);
+	bWant = Box != None && Box.bCanEdit && Box.WindowIsVisible();
+	if ( bWant )
+	{
+		Box.WindowToGlobal(0, Box.WinHeight, X, Y);
+		At = Clamp(int(Y * 1000.0 / FMax(Root.WinHeight, 1.0)), 0, 1000);
+	}
+	if ( bWant == bNabTextInput && (!bWant || At == NabTextInputAt) )
+		return;
+	bNabTextInput = bWant;
+	NabTextInputAt = At;
+	if ( bWant )
+		SetTrace("NabTextInput", 1, At);
+	else
+		SetTrace("NabTextInput", 0, 0);
+}
+
 function CloseUWindow()
 {
 	if(!bQuickKeyEnable)
@@ -277,6 +308,7 @@ function CloseUWindow()
 
 	if(Root != None)
 		Root.bWindowVisible = False;
+	NabTextInput();
 	GotoState('');
 }
 
@@ -392,6 +424,7 @@ function RenderUWindowScaled( canvas Canvas )
 		Root.KeyFocusWindow = NewFocusWindow;
 		Root.KeyFocusWindow.KeyFocusEnter();
 	}
+	NabTextInput();
 
 
 	Root.MoveMouse(MouseX, MouseY);

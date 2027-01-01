@@ -8,16 +8,20 @@ import java.nio.file.Files;
 import java.util.*;
 
 /**
- * Builds the directory tree the UT469e engine expects, inside the app's private storage, from (a) the APK payload (engine modules,
- * glibc and libraries as extracted native libraries, the rebuilt script packages and ini templates as assets) and (b) the player's own
- * copy of NAB's data (System, Maps, Textures, Sounds, Music) in a folder they chose. Nothing from the game is inside the APK except the
- * rebuilt packages that make 469e run NAB.
+ * Builds the directory tree the UT469e engine expects, inside the app's private storage, from (a) the APK payload (our modules, glibc and
+ * libraries as extracted native libraries, the rebuilt script packages and NAB's ini templates as assets), (b) OldUnreal's 469e patch,
+ * which the app downloaded and unpacked into files/engine, with the Engine.so the port changes made beside it in files/patched
+ * (EngineSetup), and (c) the player's own copy of NAB's data (System, Maps, Textures, Sounds, Music) in a folder they chose. Nothing of
+ * OldUnreal's is inside the APK, and nothing from the game except the rebuilt packages that make 469e run NAB.
  *
  *   files/glibc            symlinks: libc.so.6 ... -> native library dir     (the loader's --library-path)
  *   files/gconv            glibc charset converters                          (GCONV_PATH)
- *   files/game/System64    engine modules + executable (symlinks), ini files (copies, writable), Fonts
+ *   files/game/System64    the engine's working folder: our modules (symlinks into the native library dir), the changed Engine.so
+ *                          (a symlink into files/patched), then 469e's engine, libraries and Fonts (symlinks, file by file, into
+ *                          files/engine's folder for this CPU; a name taken once is not taken again), ini files (copies, writable)
  *   files/game/System      user's System files (symlinks) + rebuilt packages (copies) + Nerf469.ini (copy, writable)
  *   files/game/{Maps,Sounds,Textures,Music}  symlinks into the player's data folder
+ *   files/game/SystemLocalized/int           469e's English text (files/engine) with NAB's merged in (Localization)
  */
 public final class GameLayout {
     public static final String PREFS = "nab", KEY_DATA = "dataDir", DEFAULT_SHARED = "/sdcard/NerfArenaBlast";
@@ -35,6 +39,7 @@ public final class GameLayout {
         Os.symlink(target.getPath(), link.getPath());
     }
     static void copy(InputStream in, File d) throws IOException {
+        if (Files.isSymbolicLink(d.toPath())) d.delete();                    // never write through a link into the downloaded engine
         try (InputStream i = in; OutputStream out = new FileOutputStream(d)) { byte[] buf = new byte[65536]; int k; while ((k = i.read(buf)) > 0) out.write(buf, 0, k); }
     }
     static String[] assetList(Context c, String dir) { try { return c.getAssets().list(dir); } catch (IOException e) { return new String[0]; } }
@@ -51,27 +56,49 @@ public final class GameLayout {
     static final Set<String> MAIN_INIS = new HashSet<>(Arrays.asList("nerf.ini", "user.ini", "default.ini", "defuser.ini", "detected.ini",
         "running.ini", "launch.ini", "manifest.ini", "vnerf.ini", "opengldrv.ini", "nerf469.ini"));
 
+    /** Links every file under src into dst (folders are made as real ones); ini files are copied, so the engine can write them and the
+     *  download stays as it came. key: dst's path in the view, lower case. A name in `taken` is skipped: the app's own file of that
+     *  name is already there. */
+    static int linkTree(File src, File dst, String key, Set<String> taken) throws Exception {
+        File[] fs = src.listFiles(); if (fs == null) return 0;
+        int n = 0;
+        if (!dst.isDirectory() && !dst.mkdirs()) throw new IOException("cannot create " + dst);
+        for (File f : fs) {
+            String name = f.getName(), k = key + "/" + name.toLowerCase(Locale.ROOT);
+            if (f.isDirectory()) { n += linkTree(f, new File(dst, name), k, taken); continue; }
+            if (!taken.add(k)) continue;
+            if (k.endsWith(".ini")) copy(new FileInputStream(f), new File(dst, name)); else link(f, new File(dst, name));
+            n++;
+        }
+        return n;
+    }
+
     /** Returns human-readable notes; throws only for hard errors. */
     public static List<String> prepare(Context c, File data, boolean resetIni) throws Exception {
         List<String> notes = new ArrayList<>();
+        if (!EngineSetup.installed(c)) throw new IOException("the engine is not set up yet (the setup screen downloads " + EngineSetup.WHAT + ")");
         File nat = new File(c.getApplicationInfo().nativeLibraryDir), files = c.getFilesDir();
         File glibc = new File(files, "glibc"), gconv = new File(files, "gconv"), game = game(c), sys64 = sys64(c), sys = new File(game, "System"), home = new File(files, "home");
         for (File d : new File[]{glibc, gconv, sys64, sys, home}) d.mkdirs();
         clearDir(glibc); clearDir(gconv); clearDir(sys64); clearDir(sys);
+        Set<String> taken = new HashSet<>();                                                    // names in System64, lower case
         try (BufferedReader r = new BufferedReader(new InputStreamReader(c.getAssets().open(x86(c) ? "nab-payload-x86_64.txt" : "nab-payload.txt")))) {      // 1. payload manifest
             String l; int n = 0;
             while ((l = r.readLine()) != null) {
                 String[] p = l.trim().split("\\s+"); if (p.length != 3) continue;
                 link(new File(nat, p[1]), new File(p[0].equals("lib") ? glibc : p[0].equals("mod") ? sys64 : gconv, p[2])); n++;
+                if (p[0].equals("mod")) taken.add("/" + p[2].toLowerCase(Locale.ROOT));
             }
             notes.add("payload: " + n + " files linked");
         }
         copy(c.getAssets().open("gconv-modules"), new File(gconv, "gconv-modules"));
-        for (String f : assetList(c, "engine")) {                                                                        // engine's own ini/fonts next to the modules
+        for (String f : assetList(c, "engine")) {                                                                        // NAB's ini templates next to the modules (they win over 469e's DefUser.ini)
             File d = new File(sys64, f);
-            if (f.endsWith(".ini")) copy(c.getAssets().open("engine/" + f), d);
+            if (f.endsWith(".ini")) { copy(c.getAssets().open("engine/" + f), d); taken.add("/" + f.toLowerCase(Locale.ROOT)); }
         }
-        for (String f : assetList(c, "fonts")) { new File(sys64, "Fonts").mkdirs(); copy(c.getAssets().open("fonts/" + f), new File(new File(sys64, "Fonts"), f)); }
+        // OldUnreal's engine for this device: the file the port changes first (made from the downloaded one), then the rest as it came
+        for (File f : EngineSetup.patched(c)) { link(f, new File(sys64, f.getName())); taken.add("/" + f.getName().toLowerCase(Locale.ROOT)); }
+        notes.add("engine: " + linkTree(EngineSetup.archFolder(c), sys64, "", taken) + " files from " + EngineSetup.archFolder(c));
         Set<String> overlay = new HashSet<>(Arrays.asList(assetList(c, "packages")));                                      // 2. user's data
         for (String d : DATA_DIRS) {
             File src = new File(data, d), dst = new File(game, d);

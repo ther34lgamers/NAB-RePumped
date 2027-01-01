@@ -12,4 +12,5 @@ for f in "$GAME_FOLDER"/android/app/src/main/jniLibs/*/lib*.so; do      # arm64-
   [[ "$(unzip -p "$apk" "lib/$abi/$b" 2>/dev/null | md5sum | cut -c1-32)" == "$(md5sum "$f" | cut -c1-32)" ]] || { echo "MISMATCH $abi/$b"; bad=$((bad + 1)); }
 done
 for need in libld_so.so libnabexe.so libc_so_6.so libnabgpu.so libaxopengl.so; do [[ -f "$GAME_FOLDER/android/app/src/main/jniLibs/arm64-v8a/$need" ]] || { echo "MISSING $need (run scripts/android-spike-libs.sh)"; bad=$((bad + 1)); }; done   # libs the app cannot start without
+unzip -l "$apk" assets/nab-payload.txt assets/oldunreal.txt assets/oudelta-arm64-v8a/Engine.so.oudelta > /dev/null || { echo "MISSING payload assets (run tools/android_payload.py --with-client)"; bad=$((bad + 1)); }
 echo "$n libraries checked, $bad mismatches"; [[ $bad == 0 ]]

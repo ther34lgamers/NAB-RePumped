@@ -13,8 +13,9 @@ import java.nio.file.Files;
 import java.util.*;
 
 /**
- * Runs the NAB dedicated server (UT469e arm64) inside the app. Everything executable is an extracted native library (see
- * tools/android_payload.py); this lays out the directory tree the engine expects (files/game/System64 with the engine modules as
+ * Runs the NAB dedicated server (UT469e arm64) inside the app. The engine is OldUnreal's download, unpacked in the app's storage at the
+ * first start (EngineSetup); the program that is executed is the glibc loader, an extracted native library like everything else of ours
+ * (tools/android_payload.py). This lays out the directory tree the engine expects (files/game/System64 with the engine modules as
  * symlinks, System/Maps/Textures/... from the game data pushed to the app's external files dir) and starts the engine through the
  * bundled glibc loader with the /proc/self/exe shim.
  *
@@ -46,7 +47,7 @@ public class EngineActivity extends Activity {
         ScrollView sv = new ScrollView(this); sv.addView(tv); setContentView(sv);
         new File(getFilesDir(), "frames").mkdirs(); new File(getFilesDir(), "input").mkdirs();   // a fresh install has neither: the GPU executor serves its stream on frames/gpu.shm.sock as soon as the screen exists
         new File(getFilesDir(), "input/rumble.log").delete(); new File(getFilesDir(), "frames/gpu.shm").delete(); new File(getFilesDir(), "input/events.log").delete();
-        new File(getFilesDir(), "input/touch.log").delete(); new File(getFilesDir(), "input/menu.txt").delete();
+        new File(getFilesDir(), "input/touch.log").delete(); new File(getFilesDir(), "input/menu.txt").delete(); new File(getFilesDir(), "input/text.txt").delete();
         new File(getFilesDir(), "frames/fb.shm").delete();                  // a previous session's display file must be gone before any screen can map it
         new Thread(() -> {
             try { run(); }
@@ -98,6 +99,11 @@ public class EngineActivity extends Activity {
         if (DataCheck.needsAllFilesAccess(this, data)) {
             log("The app needs \"All files access\" for this folder: open the launcher and grant it.");
             if (client) { LaunchState.problem(this, "The app needs \"All files access\" to read the game data in " + data + ".", ""); toSetup(); }
+            return;
+        }
+        if (!EngineSetup.installed(this)) {                                 // (an update from an app that carried the engine, or cleared storage)
+            log("The engine is not set up yet: open the launcher, it downloads " + EngineSetup.WHAT + " once.");
+            if (client) { LaunchState.problem(this, "The engine is not set up yet: the app downloads " + EngineSetup.WHAT + " once.", ""); toSetup(); }
             return;
         }
         for (String n : GameLayout.prepare(this, data, getIntent().getBooleanExtra("reset_ini", false))) log(n);
@@ -155,7 +161,7 @@ public class EngineActivity extends Activity {
         if (getIntent().hasExtra("mmx")) env.put("NAB_SOFT_MMX", getIntent().getBooleanExtra("mmx", true) ? "1" : "0");
         String extra = getIntent().getStringExtra("env");                  // test settings, e.g. NAB_MESH_LIGHT=classic (as DS9's and Unreal's apps)
         if (extra != null) for (String kv : extra.split(";")) { int e = kv.indexOf('='); if (e > 0) env.put(kv.substring(0, e).trim(), kv.substring(e + 1)); }
-        if (client) { env.put("SDL_VIDEODRIVER", "offscreen"); env.put("SDL_AUDIODRIVER", "dummy"); if (sound) { audio = new AudioBridge(files); env.putAll(audio.prepare()); audio.start(); } env.put("NAB_SOFT_FRAME_DIR", frames.getPath()); new File(frames, "fb.shm").delete(); env.put("NAB_SOFT_SHM", new File(frames, "fb.shm").getPath()); env.put("NAB_INPUT_FILE", new File(files, "input/events.log").getPath()); env.put("NAB_GPU_SHM", new File(frames, "gpu.shm").getPath()); env.put("NAB_GAMEPAD_RUMBLE_LOG", new File(files, "input/rumble.log").getPath()); env.put("NAB_TOUCH_FILE", new File(files, "input/touch.log").getPath()); env.put("NAB_MENU_FILE", new File(files, "input/menu.txt").getPath()); if (getIntent().getBooleanExtra("tiles", false)) env.put("NAB_SOFT_DEBUG_TILES", "1"); File pad = new File(files, "input/pad.txt"); if (pad.exists()) env.put("NAB_GAMEPAD_TEST_FILE", pad.getPath()); }
+        if (client) { env.put("SDL_VIDEODRIVER", "offscreen"); env.put("SDL_AUDIODRIVER", "dummy"); if (sound) { audio = new AudioBridge(files); env.putAll(audio.prepare()); audio.start(); } env.put("NAB_SOFT_FRAME_DIR", frames.getPath()); new File(frames, "fb.shm").delete(); env.put("NAB_SOFT_SHM", new File(frames, "fb.shm").getPath()); env.put("NAB_INPUT_FILE", new File(files, "input/events.log").getPath()); env.put("NAB_GPU_SHM", new File(frames, "gpu.shm").getPath()); env.put("NAB_GAMEPAD_RUMBLE_LOG", new File(files, "input/rumble.log").getPath()); env.put("NAB_TOUCH_FILE", new File(files, "input/touch.log").getPath()); env.put("NAB_MENU_FILE", new File(files, "input/menu.txt").getPath()); env.put("NAB_TEXT_FILE", new File(files, "input/text.txt").getPath()); if (getIntent().getBooleanExtra("tiles", false)) env.put("NAB_SOFT_DEBUG_TILES", "1"); File pad = new File(files, "input/pad.txt"); if (pad.exists()) env.put("NAB_GAMEPAD_TEST_FILE", pad.getPath()); }
         log("start: " + cmd.subList(1, cmd.size()));
         if (client) LaunchState.sessionStarted(this);
         Process p = pb.start(); engine = p;

@@ -137,8 +137,107 @@ public class GameActivity extends EngineActivity implements SurfaceHolder.Callba
         pointerCaptured = want;
     }
     @Override public void onWindowFocusChanged(boolean focus) { super.onWindowFocusChanged(focus); if (focus) updateCapture(); else pointerCaptured = false; }
+    // ---- The on-screen keyboard, for text fields (the player's name, a server's address, the console) when no keyboard is connected ----
+    // The menu says when an edit box has the keyboard focus and where it is (WindowConsole.NabTextInput -> NabCompat -> files/input/text.txt,
+    // "<0|1> <the box's lower edge in thousandths of the screen's height>"). The keyboard then comes up over a small view of ours that takes
+    // what is typed and passes it on as the key and text events a real keyboard makes (InputBridge); the picture moves up when the
+    // keyboard would cover the box. With a keyboard connected nothing is shown.
+    TextEntry textEntry; FrameLayout rootView; boolean textWanted, keyboardUp; int textAt, imeHeight; long keyboardSince;
+    final android.os.Handler textPoll = new android.os.Handler(android.os.Looper.getMainLooper());
+    final Runnable pollText = new Runnable() { @Override public void run() { refreshTextInput(); textPoll.postDelayed(this, 150); } };
+
+    /** A keyboard is connected: Android's own view of it (a Chromebook's, a keyboard case), or any outside keyboard with letters. */
+    boolean hasKeyboard() {
+        android.content.res.Configuration c = getResources().getConfiguration();
+        if (c.keyboard == android.content.res.Configuration.KEYBOARD_QWERTY && c.hardKeyboardHidden != android.content.res.Configuration.HARDKEYBOARDHIDDEN_YES) return true;
+        for (int id : InputDevice.getDeviceIds()) {
+            InputDevice d = InputDevice.getDevice(id);
+            if (d == null || d.isVirtual() || !d.isExternal() || d.getKeyboardType() != InputDevice.KEYBOARD_TYPE_ALPHABETIC) continue;
+            if ((d.getSources() & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD) continue;       // (some pads call themselves keyboards)
+            return true;
+        }
+        return false;
+    }
+
+    void refreshTextInput() {
+        boolean want = false; int at = 0;
+        try (RandomAccessFile f = new RandomAccessFile(new File(getFilesDir(), "input/text.txt"), "r")) {
+            String[] p = String.valueOf(f.readLine()).trim().split(" ");
+            want = p[0].equals("1"); if (p.length > 1) at = Integer.parseInt(p[1]);
+        } catch (Exception e) { /* no file yet: no text field */ }
+        want = want && hasWindowFocus() && !inPlay() && !hasKeyboard();
+        if (want != textWanted) { textWanted = want; Log.i("NABINPUT", "text field " + (want ? "has the focus: showing the keyboard" : "left: hiding the keyboard")); showKeyboard(want); }
+        textAt = at; placeForKeyboard();
+    }
+
+    void showKeyboard(boolean show) {
+        android.view.inputmethod.InputMethodManager imm = (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+        if (show) { textEntry.requestFocus(); imm.showSoftInput(textEntry, 0); keyboardUp = true; keyboardSince = android.os.SystemClock.uptimeMillis(); }
+        else if (keyboardUp) {
+            keyboardUp = false; imm.hideSoftInputFromWindow(rootView.getWindowToken(), 0); view.requestFocus();
+            view.setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);     // (the keyboard brought the bars back)
+        }
+    }
+
+    /** Moves the picture up while the keyboard would cover the text field, and back. */
+    void placeForKeyboard() {
+        int h = rootView.getHeight(), ime = 0;
+        if (textWanted && h > 0) {
+            if (android.os.Build.VERSION.SDK_INT >= 30) { android.view.WindowInsets in = rootView.getRootWindowInsets(); if (in != null) ime = in.getInsets(android.view.WindowInsets.Type.ime()).bottom; }
+            else if (keyboardUp && android.os.SystemClock.uptimeMillis() - keyboardSince > 300) ime = h / 2;       // (Android 10 does not say: half the screen)
+        }
+        if (ime != imeHeight) { imeHeight = ime; Log.i("NABINPUT", "keyboard height " + ime + " of " + h + ", text field ends at " + textAt + "/1000"); }
+        float margin = 16 * getResources().getDisplayMetrics().density;
+        float shift = ime <= 0 ? 0 : Math.max(0, Math.min(ime, textAt / 1000f * h + margin - (h - ime)));
+        if (view.getTranslationY() != -shift) { view.setTranslationY(-shift); touch.setTranslationY(-shift); }
+    }
+
+    /** The view the keyboard types into. It keeps no text: the engine's edit box does. */
+    final class TextEntry extends View {
+        TextEntry(android.content.Context c) { super(c); setFocusable(true); setFocusableInTouchMode(true); }
+        @Override public boolean onCheckIsTextEditor() { return true; }
+        @Override public android.view.inputmethod.InputConnection onCreateInputConnection(android.view.inputmethod.EditorInfo o) {
+            // plain keys, no suggestions or word completion (nothing here could show them), no full-screen editor in landscape
+            o.inputType = android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS | android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD;
+            o.imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE | android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI | android.view.inputmethod.EditorInfo.IME_FLAG_NO_FULLSCREEN;
+            return new android.view.inputmethod.BaseInputConnection(this, false) {
+                String composing = "";                                                // what a keyboard that composes words has shown so far
+                void tap(int scancode, int keycode) { input.key(true, scancode, keycode, 0, 0); input.key(false, scancode, keycode, 0, 0); }
+                void type(CharSequence s) {
+                    for (int i = 0; i < s.length(); ) {
+                        int cp = Character.codePointAt(s, i); i += Character.charCount(cp);
+                        if (cp == '\n') { tap(40, 13); continue; }
+                        if (cp < 32 || cp == 127) continue;
+                        // the engine's edit box takes a character only while a key is down, as a real keyboard sends it: the letter's or
+                        // digit's own key, else the period key (which does nothing there by itself)
+                        int lc = Character.toLowerCase(cp), sc = lc >= 'a' && lc <= 'z' ? 4 + lc - 'a' : cp >= '1' && cp <= '9' ? 30 + cp - '1' : cp == '0' ? 39 : cp == ' ' ? 44 : 55;
+                        int kc = sc == 55 ? '.' : lc;
+                        input.key(true, sc, kc, 0, 0); input.text(new String(Character.toChars(cp))); input.key(false, sc, kc, 0, 0);
+                    }
+                }
+                void replace(CharSequence now) {                                       // the composed word changed: take back what differs, type the rest
+                    String n = now.toString(); int same = 0;
+                    while (same < composing.length() && same < n.length() && composing.charAt(same) == n.charAt(same)) same++;
+                    for (int i = composing.codePointCount(same, composing.length()); i > 0; i--) tap(42, 8);
+                    type(n.substring(same));
+                }
+                @Override public boolean commitText(CharSequence text, int pos) { replace(text); composing = ""; return true; }
+                @Override public boolean setComposingText(CharSequence text, int pos) { replace(text); composing = text.toString(); return true; }
+                @Override public boolean finishComposingText() { composing = ""; return true; }
+                @Override public boolean deleteSurroundingText(int before, int after) { for (int i = 0; i < before; i++) tap(42, 8); for (int i = 0; i < after; i++) tap(76, 127); return true; }
+                @Override public boolean sendKeyEvent(KeyEvent e) { composing = ""; handleKey(e); return true; }
+                @Override public boolean performEditorAction(int action) { composing = ""; tap(40, 13); return true; }     // Done: Enter
+            };
+        }
+    }
+
     @Override public void onPointerCaptureChanged(boolean has) { super.onPointerCaptureChanged(has); pointerCaptured = has; Log.i("NABINPUT", "pointer capture " + (has ? "on" : "off")); }
-    @Override public boolean dispatchTouchEvent(MotionEvent e) { if (e.getToolType(0) == MotionEvent.TOOL_TYPE_MOUSE) return handleMouse(e); return super.dispatchTouchEvent(e); }
+    @Override public boolean dispatchTouchEvent(MotionEvent e) {
+        if (e.getToolType(0) == MotionEvent.TOOL_TYPE_MOUSE) return handleMouse(e);
+        if (textWanted && e.getActionMasked() == MotionEvent.ACTION_UP) showKeyboard(true);      // (closed with Back meanwhile: a tap brings it again)
+        return super.dispatchTouchEvent(e);
+    }
 
     @Override public boolean dispatchKeyEvent(KeyEvent e) {
         int code = e.getKeyCode(), down = e.getAction() == KeyEvent.ACTION_DOWN ? 1 : 0;
@@ -190,7 +289,9 @@ public class GameActivity extends EngineActivity implements SurfaceHolder.Callba
         File dir = new File(getFilesDir(), "input"); dir.mkdirs(); padFile = new File(dir, "pad.txt"); padTmp = new File(dir, "pad.tmp"); writePad();
         super.onCreate(b);                                                           // starts the engine process
         view = new SurfaceView(this); view.getHolder().addCallback(this);
-        FrameLayout root = new FrameLayout(this); root.addView(view);
+        FrameLayout root = new FrameLayout(this); root.addView(view); rootView = root;
+        textEntry = new TextEntry(this); root.addView(textEntry, new FrameLayout.LayoutParams(1, 1));
+        getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING | WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);   // (placeForKeyboard moves the picture)
         touch = new TouchControls(this, this::onTouchState, !hasPhysicalPad(), new File(getFilesDir(), "input/menu.txt"), new File(getFilesDir(), "input/touch.log")); root.addView(touch);
         input = new InputBridge(new File(getFilesDir(), "input/events.log")); touch.setMenuListener(m -> runOnUiThread(this::updateCapture));
         view.setFocusable(true); view.setFocusableInTouchMode(true); view.requestFocus(); view.setOnCapturedPointerListener((v, ev) -> handleMouse(ev));
@@ -201,7 +302,9 @@ public class GameActivity extends EngineActivity implements SurfaceHolder.Callba
             | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
     }
 
-    @Override protected void onDestroy() { if (rumble != null) rumble.stop(); super.onDestroy(); }
+    @Override protected void onResume() { super.onResume(); textPoll.removeCallbacks(pollText); textPoll.post(pollText); }
+    @Override protected void onPause() { textPoll.removeCallbacks(pollText); super.onPause(); }
+    @Override protected void onDestroy() { textPoll.removeCallbacks(pollText); if (rumble != null) rumble.stop(); super.onDestroy(); }
 
     /** Leaving the game screen (Home, task switch, another app, screen off) keeps the session: the PDA opens, which pauses a single-player
      *  game, and a network game stays connected and in step. Sound is muted meanwhile. Back still quits (onBackPressed). */

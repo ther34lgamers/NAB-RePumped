@@ -25,11 +25,11 @@ android {
             keyAlias = "nab-repumped"; keyPassword = releasePassFile.readText().trim()
         }
     }
-    // the glibc loader and libraries ship as lib*.so files and must be extracted to the (executable) native library directory
-    // never strip: the glibc payload (loader, libc, gconv modules, engine modules) must reach the device byte for byte; AGP's strip broke glibc's gconv modules
+    // the glibc loader, our libraries and modules ship as lib*.so files and must be extracted to the (executable) native library directory
+    // never strip: the glibc payload (loader, libc, gconv modules, our modules) must reach the device byte for byte; AGP's strip broke glibc's gconv modules
     packaging { jniLibs { useLegacyPackaging = true; keepDebugSymbols += setOf("**/*.so") } }
     buildTypes {
-        debug { isMinifyEnabled = false }
+        debug { isMinifyEnabled = false; applicationIdSuffix = project.findProperty("nerfDebugSuffix") as String? ?: "" }   // -PnerfDebugSuffix=.dl: a debug build that installs beside the player's app, with its own settings
         release { isMinifyEnabled = false; signingConfig = signingConfigs.findByName("release") }
     }
     // src/nab-res: the launcher icon, generated from the player's nerf.exe by tools/android_icon.py (game artwork: never committed)

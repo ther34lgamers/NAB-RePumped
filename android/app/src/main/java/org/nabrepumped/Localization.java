@@ -9,7 +9,7 @@ import java.util.regex.*;
 
 /**
  * Port of tools/merge_int.py. 469e reads localized text from SystemLocalized/<lang>/*.<lang>, while NAB keeps its .int files in System/.
- * Base: 469e's own .int files (assets/locbase). For each .int in the player's NAB System folder: a package 469e does not ship is copied as it
+ * Base: 469e's own .int files (files/engine/SystemLocalized/int, from OldUnreal's download: EngineSetup). For each .int in the player's NAB System folder: a package 469e does not ship is copied as it
  * is; a file 469e already has keeps 469e's text and only gains the sections and keys it is missing. Output: files/game/SystemLocalized/int.
  * The commandlet registrations the engine needs to start at all (Engine.ServerCommandlet) are in these files.
  */
@@ -55,8 +55,8 @@ public final class Localization {
     public static String build(Context c, File userSys, File outRoot) throws IOException {
         File dst = new File(outRoot, "int"); dst.mkdirs();
         File[] old = dst.listFiles(); if (old != null) for (File f : old) f.delete();
-        String[] base = c.getAssets().list("locbase");
-        if (base != null) for (String n : base) write(new File(dst, n), readAll(c.getAssets().open("locbase/" + n)));
+        File[] base = EngineSetup.textFolder(c).listFiles();
+        if (base != null) for (File b : base) if (b.isFile()) write(new File(dst, b.getName()), readAll(new FileInputStream(b)));
         int copied = 0, merged = 0;
         String[] us = userSys.list(); if (us == null) return "no user System folder";
         Arrays.sort(us);
