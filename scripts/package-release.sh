@@ -4,7 +4,9 @@
 # pins its SHA-256), unpacks it into RePumped/, lays our files over it and changes what the port needs changed (tools/ou_patch.py),
 # then deletes the download.
 #
-#   scripts/package-release.sh [--no-build] [platform...]     platforms: linux-amd64 linux-arm64 windows-x86 (default: all three)
+#   scripts/package-release.sh [--no-build] [platform...]     platforms: linux-amd64 linux-arm64 windows-x64 (default: all three)
+#      windows-x64: the launcher and the Kit's Python are 64-bit; the engine is OldUnreal's 32-bit one (469e has no 64-bit Windows
+#      engine), so the modules that load into it (NabCompat, XOpenGLDrv, XOpenGLDrvEX) are 32-bit too, built as "windows-x86"
 #   -> build/release/NerfArenaBlast-RePumped-<version>-<platform>.zip, and for Linux also ...-<platform>.AppImage
 #      (scripts/make-appimage.sh: the same content as the zip in one file that finds the game files in its own folder, or asks)
 #
@@ -16,7 +18,8 @@
 #   Linux:   NerfArenaBlast-RePumped/{NerfArenaBlast.sh, "Nerf Arena Blast.desktop", README.txt, recomplauncher.json, app/} (scripts/make-linux-package.sh: app/ is
 #            AppRun, the setup library and game/ = the payload; the AppImage is app/ in one file)
 #   Windows: NerfArenaBlast-RePumped/{"Nerf Arena Blast.exe" (src/launcher/windows/launcher.c + packaging/setup/ousetup.c: the setup and
-#            the start), payload/, Kit/ (python.org's embeddable Python 3.14.4 and the patch tools), README.txt, LICENSE.txt, WHATS_NEW.md}; the setup
+#            the start; 64-bit, with version information, an icon and a manifest: packaging/setup/gen-win-rc.py), payload/, Kit/ (python.org's
+#            embeddable Python 3.14.4, 64-bit, and the patch tools), README.txt, LICENSE.txt, WHATS_NEW.md}; the setup
 #            installs RePumped\ into the player's NAB folder
 #   the payload (laid over 469e's files in RePumped/):
 #     RePumped/System/ (Windows: RePumped\)   our rebuilt packages (Core Engine Fire IpDrv UWindow UBrowser NerfMenu NabCompat), the texts of
@@ -44,7 +47,7 @@
 # Needs: NAB's files at $NAB_GAME_DIR (default ~/Games/Nerf Arena Blast; their Nerf.ini (Default.ini if there is none) and
 # DefUser.ini become the ini templates, as for the development runtime and the Android app, and their .int text is merged into 469e's by the
 # setup on the player's PC), the downloads from scripts/fetch-deps.sh (third_party/oldunreal-469e: only to make the deltas and check the
-# modules' glibc, build/tools/lld, build/tools/xwin-splat, build/sysroot-release-linux-*), zip, readelf. See README.md.
+# modules' glibc, build/tools/lld, build/tools/xwin-splat and xwin-splat-x64, build/sysroot-release-linux-*), zip, readelf, llvm-rc. See README.md.
 set -euo pipefail
 GAME_FOLDER="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"   # this game's folder (.; the root in the flat release repo)
 repo="$GAME_FOLDER"; [[ "$(basename "$(dirname "$GAME_FOLDER")")" == games && -f "$GAME_FOLDER/../../tools/uepkg.py" ]] && repo="$(cd "$GAME_FOLDER/../.." && pwd)"   # shared tools and sources
@@ -56,6 +59,7 @@ for a in "$@"; do
   case "$a" in
     --no-build) build=0 ;;
     linux-amd64|linux-arm64|windows-x86) plats+=("$a") ;;
+    windows-x64) plats+=(windows-x86) ;;       # the zip's name; inside the script the Windows package keeps the engine's "windows-x86"
     -h|--help) sed -n '2,/^set -euo/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;
     *) echo "unknown argument: $a (see --help)" >&2; exit 2 ;;
   esac
@@ -74,19 +78,27 @@ stamp="$(date +%Y%m%d)"
 mkdir -p "$rel"
 want() { local p; for p in "${plats[@]}"; do [[ "$p" == "$1" ]] && return 0; done; return 1; }
 
-# the Windows launcher (the setup library of packaging/setup and the start): clang-cl + lld-link + the xwin CRT/SDK, 32-bit
+# what a Windows program of ours is: version information for llvm-rc (a program that says nothing about itself looks to virus
+# scanners like something made to hide what it is). llvm-rc: the llvm package, as llvm-dlltool
+llvm_rc() { local rc; rc="$(command -v llvm-rc || ls /usr/lib/llvm-*/bin/llvm-rc 2>/dev/null | sort -V | tail -1)"; [[ -n "$rc" ]] || { echo "no llvm-rc (package llvm)" >&2; exit 2; }; "$rc" "$@"; }
+# the Windows launcher (the setup library of packaging/setup and the start): clang-cl + lld-link + the xwin CRT/SDK, 64-bit (the
+# 32-bit one was taken for malware by several virus scanners), with version information, an icon and a manifest that asks for no
+# administrator rights; it names only the download it uses
 winlauncher() {   # <out exe>
-  local xw="${XWIN_DIR:-$repo/build/tools/xwin-splat}" gen="${rel:?}/launcher-gen" o s
+  local xw="${XWIN64_DIR:-$repo/build/tools/xwin-splat-x64}" gen="${rel:?}/launcher-gen" o s
+  [[ -d "$xw/crt/lib/x86_64" ]] || { echo "missing $xw: run scripts/fetch-deps.sh --accept-microsoft-license" >&2; exit 1; }
   command -v clang-cl >/dev/null || export PATH="$repo/build/tools/clang-cl-bin:$PATH"
-  rm -rf "$gen"; mkdir -p "$gen"; python3 -I "$repo/packaging/setup/gen-manifest-h.py" "$repo/packaging/setup/oldunreal.manifest" "$gen/ou-manifest.h"
+  rm -rf "$gen"; mkdir -p "$gen"; python3 -I "$repo/packaging/setup/gen-manifest-h.py" "$repo/packaging/setup/oldunreal.manifest" "$gen/ou-manifest.h" 469e-windows-x86
+  python3 -I "$repo/packaging/setup/gen-win-rc.py" "$gen" "$version" "NAB RePumped" "Nerf Arena Blast.exe" "$repo/packaging/appimage/nab.png"
+  ( cd "$gen" && llvm_rc /no-preprocess /fo launcher.res launcher.rc )
   local inc=(/imsvc "$xw/crt/include" /imsvc "$xw/sdk/include/ucrt" /imsvc "$xw/sdk/include/um" /imsvc "$xw/sdk/include/shared")
   for o in launcher ousetup; do
     s="$GAME_FOLDER/src/launcher/windows/launcher.c"; [[ $o == ousetup ]] && s="$repo/packaging/setup/ousetup.c"
-    clang-cl --target=i686-pc-windows-msvc /c /TC /O1 /MT /W3 /DWIN32 "/DPORT_ID=L\"$version\"" \
+    clang-cl --target=x86_64-pc-windows-msvc /c /TC /O1 /MT /W3 /DWIN32 /D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH "/DPORT_ID=L\"$version\"" \
       /I"$repo/packaging/setup" /I"$gen" "${inc[@]}" "/Fo$gen/$o.obj" "$s" 2>&1 | grep -E "error" || true
   done
-  "$repo/build/tools/lld/lld-link" /nologo /machine:x86 /subsystem:windows "/out:$1" /libpath:"$xw/crt/lib/x86" /libpath:"$xw/sdk/lib/ucrt/x86" \
-    /libpath:"$xw/sdk/lib/um/x86" "$gen/launcher.obj" "$gen/ousetup.obj" user32.lib kernel32.lib gdi32.lib shell32.lib ole32.lib comctl32.lib winhttp.lib bcrypt.lib
+  "$repo/build/tools/lld/lld-link" /nologo /machine:x64 /subsystem:windows /release /manifest:no "/out:$1" /libpath:"$xw/crt/lib/x86_64" /libpath:"$xw/sdk/lib/ucrt/x86_64" \
+    /libpath:"$xw/sdk/lib/um/x86_64" "$gen/launcher.obj" "$gen/ousetup.obj" "$gen/launcher.res" user32.lib kernel32.lib gdi32.lib shell32.lib ole32.lib comctl32.lib winhttp.lib bcrypt.lib
   rm -rf "$gen"
 }
 
@@ -113,8 +125,10 @@ if [[ $build == 1 ]]; then
   done
   if want windows-x86; then
     echo "== native modules: windows-x86"
+    mkdir -p "$rel/winres"; python3 -I "$repo/packaging/setup/gen-win-rc.py" "$rel/winres/NabCompat.rc" "$version" "NabCompat: NAB RePumped's module for Unreal Tournament 469 (community port)" NabCompat.dll
+    llvm_rc /no-preprocess /fo "$rel/winres/NabCompat.res" "$rel/winres/NabCompat.rc"
     XWIN_DIR="${XWIN_DIR:-$repo/build/tools/xwin-splat}" cmake -S "$GAME_FOLDER/src/native/NabCompat" -B "$rel/cmake-win32" -G Ninja \
-      -DCMAKE_TOOLCHAIN_FILE="$GAME_FOLDER/src/native/NabCompat/cmake/windows-x86-clangcl.cmake" -DCMAKE_BUILD_TYPE=Release >/dev/null
+      -DCMAKE_TOOLCHAIN_FILE="$GAME_FOLDER/src/native/NabCompat/cmake/windows-x86-clangcl.cmake" -DCMAKE_BUILD_TYPE=Release "-DNAB_WIN_RES=$rel/winres/NabCompat.res" >/dev/null
     cmake --build "$rel/cmake-win32"
     mkdir -p "$repo/build/native/windows-x86"; cp -f "$rel/cmake-win32/NabCompat.dll" "$repo/build/native/windows-x86/NabCompat.dll"
     PLATFORM=windows-x86 "$repo/scripts/build-xopengl.sh"
@@ -133,7 +147,8 @@ for p in "${plats[@]}"; do
     linux-arm64) patch="$ou/patch-linux-arm64"; bindir=SystemARM64; natext=so; arch=arm64; engsrc="$patch/SystemARM64/Engine.so" ;;
     windows-x86) patch="$ou/patch-windows";     bindir=System;      natext=dll; engsrc="$patch/System/Engine.dll" ;;
   esac
-  name="NerfArenaBlast-RePumped-$stamp-$version-$p"
+  label="$p"; [[ $p == windows-x86 ]] && label=windows-x64       # the zip's name: its launcher and Python are 64-bit (the engine in it is not)
+  name="NerfArenaBlast-RePumped-$stamp-$version-$label"
   stage="${rel:?}/stage/${name:?}"; top="$stage/NerfArenaBlast-RePumped"; pay="$stage/payload"
   # Linux: packages + inis in RePumped/System, engine in RePumped/System64|SystemARM64. Windows: all in RePumped\ (469e's
   # UnrealTournament.exe needs ..\Textures\Palettes.utx next to its own folder, i.e. the player's Textures folder)
@@ -200,8 +215,8 @@ for p in "${plats[@]}"; do
   python3 -I "$GAME_FOLDER/tools/release_ini.py" "$p" "$sysini" "$game/System/DefUser.ini" "$pk" >/dev/null
   cp "$GAME_FOLDER/WHATS_NEW.md" "$top/WHATS_NEW.md"; cp "$GAME_FOLDER/LICENSE" "$top/LICENSE.txt"
   cp "$ou/sdk/LICENSE.md" "$ng/OldUnreal-LICENSE.md"       # the SDK's license: our builds of its source stay under it
-  printf 'NAB RePumped %s (%s), built %s\nEngine: OldUnreal Unreal Tournament patch 469e (downloaded at the first start)\n' "$version" "$p" "$(date -u +%Y-%m-%dT%H:%MZ)" > "$ng/VERSION.txt"
-  python3 -I - "$GAME_FOLDER/packaging/README.txt" "$top/README.txt" "$p" "$version" <<'PY'
+  printf 'NAB RePumped %s (%s), built %s\nEngine: OldUnreal Unreal Tournament patch 469e (downloaded at the first start)\n' "$version" "$label" "$(date -u +%Y-%m-%dT%H:%MZ)" > "$ng/VERSION.txt"
+  python3 -I - "$GAME_FOLDER/packaging/README.txt" "$top/README.txt" "$label" "$version" <<'PY'
 import re, sys
 src, dst, plat, ver = sys.argv[1:5]
 win = plat.startswith("windows")
@@ -221,9 +236,9 @@ PY
     cp "$rel/launcher/Nerf Arena Blast.exe" "$GAME_FOLDER/recomplauncher.json" "$top/"
     # the Kit: python.org's embeddable Python (the patch tools are Python) and the tools; the payload stays beside the launcher
     mkdir -p "$dl" "$top/Kit/python" "$top/Kit/tools"
-    pyz=python-3.14.4-embed-win32.zip
+    pyz=python-3.14.4-embed-amd64.zip
     [[ -f "$dl/$pyz" ]] || { curl -sSfL -o "$dl/$pyz.part" "https://www.python.org/ftp/python/3.14.4/$pyz"; mv "$dl/$pyz.part" "$dl/$pyz"; }
-    echo "30e96fbe2a92c24296dd76201dbf793fb877721060e8348b9b647aebf4306850  $dl/$pyz" | sha256sum -c --quiet - || { echo "checksum mismatch: $dl/$pyz" >&2; exit 1; }
+    echo "cda80a9b1e75c0f1b4f9872ca1b417f0d19bce32facc811aea9180e70fad5fb9  $dl/$pyz" | sha256sum -c --quiet - || { echo "checksum mismatch: $dl/$pyz" >&2; exit 1; }
     ( cd "$top/Kit/python" && unzip -q "$dl/$pyz" )
     mv "$ng/tools/"* "$top/Kit/tools/"; rmdir "$ng/tools"
     "$repo/scripts/check-no-oldunreal.sh" "$pay" "$top"

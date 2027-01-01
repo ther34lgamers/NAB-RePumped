@@ -53,8 +53,11 @@ if [[ "$platform" == windows-x86 ]]; then
     [[ ${#pids[@]} -ge $(nproc) ]] && { wait "${pids[0]}"; pids=("${pids[@]:1}"); }
   done; for p in "${pids[@]}"; do wait "$p"; done
   "${cl[@]}" "/Fo$obj/zz_core_inline_statics.obj" "$repo/tools/winstubs/core_inline_statics.cpp"   # see the file: clang-cl/MSVC import mismatch
-  "$lld/lld-link" /dll /nologo /machine:x86 /LARGEADDRESSAWARE "/map:$obj/$name.map" "/out:$out/$name.dll" /libpath:"$xw/crt/lib/x86" /libpath:"$xw/sdk/lib/ucrt/x86" /libpath:"$xw/sdk/lib/um/x86" \
-    "$obj"/*.obj "$sdk/Core/Lib/Core.lib" "$sdk/Engine/Lib/Engine.lib" "$sdk/Render/Lib/Render.lib" winmm.lib opengl32.lib user32.lib gdi32.lib kernel32.lib
+  # what the library is (virus scanners distrust one that does not say); llvm-rc: the llvm package, as llvm-dlltool
+  rc="$(command -v llvm-rc || ls /usr/lib/llvm-*/bin/llvm-rc 2>/dev/null | sort -V | tail -1)"; [[ -n "$rc" ]] || { echo "no llvm-rc (package llvm)" >&2; exit 2; }
+  python3 -I "$repo/packaging/setup/gen-win-rc.py" "$obj/$name.rc" 469.5 "$name: OpenGL renderer for Unreal Tournament 469 (community build)" "$name.dll"; "$rc" /no-preprocess /fo "$obj/$name.res" "$obj/$name.rc"
+  "$lld/lld-link" /dll /nologo /release /machine:x86 /LARGEADDRESSAWARE "/map:$obj/$name.map" "/out:$out/$name.dll" /libpath:"$xw/crt/lib/x86" /libpath:"$xw/sdk/lib/ucrt/x86" /libpath:"$xw/sdk/lib/um/x86" \
+    "$obj"/*.obj "$obj/$name.res" "$sdk/Core/Lib/Core.lib" "$sdk/Engine/Lib/Engine.lib" "$sdk/Render/Lib/Render.lib" winmm.lib opengl32.lib user32.lib gdi32.lib kernel32.lib
   rm -f "$out/$name.lib" "$out/$name.exp"; echo "built $out/$name.dll"; exit 0
 fi
 common=(-std=gnu++14 -ffile-prefix-map="$repo/=" -fPIC -O2 -fsigned-char -fno-strict-aliasing -w -DUNICODE=1 -D_UNICODE=1 -D_REENTRANT=1 -DHAVE_PRAGMA_PACK=1 -DRELEASE -D_RELEASE -DNDEBUG

@@ -46,7 +46,7 @@ NAB RePumped used to be called NAB-NextGen. To update a NextGen install (a NerfA
 {windows}REQUIREMENTS
 {windows}------------
 {windows}
-{windows}A graphics card with OpenGL. XOpenGL is the default; Options > General > Renderer also offers OpenGL (for older cards), Vulkan and the software renderer.
+{windows}64-bit Windows 10 or 11 (the launcher is a 64-bit program; the engine it starts is OldUnreal's 32-bit one). A graphics card with OpenGL. XOpenGL is the default; Options > General > Renderer also offers OpenGL (for older cards), Vulkan and the software renderer.
 {windows}
 {windows}
 SETTINGS AND UPDATES

@@ -2,11 +2,13 @@
 # Build everything a NAB RePumped release holds, from a clean clone, in one command (BUILD.md has the details):
 #   scripts/build-release.sh <tag> [--code N] [--desktop] [--android] [--macos] [--game-dir DIR]
 #                            [--accept-microsoft-license] [--accept-android-sdk-license] [--no-fetch] [--any-tag]
-# -> build/release/NerfArenaBlast-RePumped-<date>-<tag>-{linux-amd64,linux-arm64,windows-x86}.zip, the two Linux AppImages and
+# -> build/release/NerfArenaBlast-RePumped-<date>-<tag>-{linux-amd64,linux-arm64,windows-x64}.zip, the two Linux AppImages and
 #    NAB-RePumped-<tag>-android-arm64-x86_64.apk. The tag must already exist in git when the zips are named after `git describe`
 #    (tag the commit first); without a tag the zips carry the commit's description.
 # --game-dir: your Nerf Arena Blast install (default NAB_GAME_DIR, else ~/Games/Nerf Arena Blast): its Default.ini, DefUser.ini, .int text
 #   and compiled packages are read to build the rebuilt script packages and the ini templates; no game file goes into a release.
+# The app carries none of OldUnreal's files (it downloads the patch on the device); the build reads the patch to make the delta of the
+# port's change to Engine.so and to find the libraries the engine needs, and scripts/android-release.sh checks the APK against it.
 # --code: the Android version code (required with --android). Without --accept-microsoft-license there is no Windows zip.
 # The materials generator (gen_materials.py, MATERIALS.md) makes normal maps from your install; the zips and the app carry no maps.
 # The first run downloads about 2 GB (469e, sysroots, the Microsoft C runtime and SDK, the Android SDK and NDK).
@@ -27,7 +29,7 @@ if [[ $do_fetch == 1 ]]; then
 fi
 if [[ $want_desktop == 1 ]]; then
   step "desktop zips and AppImages"
-  plats=(linux-amd64 linux-arm64 windows-x86)
+  plats=(linux-amd64 linux-arm64 windows-x64)
   [[ -n "$ms" ]] || { echo "no --accept-microsoft-license: no Windows zip" >&2; plats=(linux-amd64 linux-arm64); }
   scripts/package-release.sh "${plats[@]}"
 fi
