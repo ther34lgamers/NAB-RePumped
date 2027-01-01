@@ -16,7 +16,7 @@ NAB RePumped runs Nerf Arena Blast (1999) on **OldUnreal's Unreal Tournament v46
 * **Settings survive updates.** Extracting a newer package over an install keeps your profiles, controls and options. NAB RePumped was called NAB-NextGen before: copied into an install of a NAB-NextGen package, it carries that install's settings and saved games over from its `NextGen` folder on the first start (see README.txt).
 * **RecompLauncher:** its Easy Setup, settings, backups and cloud saves work with the Windows, Linux and macOS downloads, and its cloud saves with the Android app.
 * **Linux requirements:** glibc 2.14 (x86-64) / 2.17 (ARM64) or newer, which is the same as the OldUnreal engine itself, plus SDL2 2.0.9 or newer and OpenAL. The launcher says if a library is missing.
-* **Android:** tested on a Retroid Pocket Nova (Android 13) and a Lenovo tablet (TB-J716F, Android 13). You copy your game files to the device yourself. The app has its own GPU renderer (OpenGL ES 3) and a software renderer, sound, on-screen touch controls with rumble, gamepads, and physical keyboard and mouse. Switching to another app or turning the screen off opens the game's menu, which pauses a single-player game, and the game continues where you left it when you come back; a network game stays connected. Back quits the game.
+* **Android:** tested on a Retroid Pocket Nova (Android 13) and a Lenovo tablet (TB-J716F, Android 13). You copy your game files to the device yourself, and the first Play downloads OldUnreal's 469e patch (about 71 MB, once): the app holds none of OldUnreal's files. Text fields such as the player name bring up the on-screen keyboard when no keyboard is connected. The app has its own GPU renderer (OpenGL ES 3) and a software renderer, sound, on-screen touch controls with rumble, gamepads, and physical keyboard and mouse. Switching to another app or turning the screen off opens the game's menu, which pauses a single-player game, and the game continues where you left it when you come back; a network game stays connected. Back quits the game.
 
 ## Graphics
 
@@ -74,6 +74,6 @@ NAB RePumped runs Nerf Arena Blast (1999) on **OldUnreal's Unreal Tournament v46
 * **Windows** builds have been tested under Wine, not yet on real Windows hardware. The Windows gamepad backend is untested on hardware.
 * **XOpenGL on Linux ARM64** is untested on real hardware, which is why OpenGL is the default there.
 * **Rumble on the 8BitDo Ultimate 2 over Bluetooth** does not work yet: SDL cannot drive it, and the direct HID fallback sends its rumble report without errors but the pad does not react.
-* **Android** is experimental; it has no on-screen keyboard yet, and a real mouse's relative motion is untested.
+* **Android** is experimental; a real mouse's relative motion is untested.
 * **Videos:** the retail game played Bink clips (intro, credits, championship win) with a separate player, from the CD. NAB RePumped has no video playback.
 * **CD music** plays the map's own track in a loop; the retail game moved on through the CD's tracks.

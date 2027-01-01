@@ -2,7 +2,7 @@
 
 Nerf Arena Blast (1999) on OldUnreal's Unreal Tournament 469e engine, for Windows, Linux, macOS and Android. The maps, characters, weapons and game modes are the original ones, read from your own copy; the original's game code runs on the newer engine with its own additions intact. By the real gamers.
 
-You need your own copy of Nerf Arena Blast. Nothing of the original is in this repository or in any download. The desktop downloads hold nothing of OldUnreal's either: the first start downloads their patch straight from OldUnreal's GitHub page, checks it against a pinned SHA-256 and sets it up. That needs an internet connection, once. The Android app comes with the engine in it.
+You need your own copy of Nerf Arena Blast. Nothing of the original is in this repository or in any download. No download holds anything of OldUnreal's either, the Android app included: the first start downloads their patch straight from OldUnreal's GitHub page, checks it against a pinned SHA-256 and sets it up. That needs an internet connection, once.
 
 <a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 
@@ -10,7 +10,7 @@ You need your own copy of Nerf Arena Blast. Nothing of the original is in this r
 
 On the Releases page; `RELEASE_NOTES.md` has the notes of the latest release.
 
-* **Windows:** `NerfArenaBlast-RePumped-<date>-<version>-windows-x86.zip`
+* **Windows:** `NerfArenaBlast-RePumped-<date>-<version>-windows-x64.zip` (64-bit Windows; the engine in it is OldUnreal's 32-bit one, 469e has no 64-bit Windows engine)
 * **Linux:** `NerfArenaBlast-RePumped-<date>-<version>-linux-amd64.zip` and `-linux-arm64.zip`, or the same as `.AppImage`
 * **macOS:** `NerfArenaBlast-RePumped-<version>-macos.dmg` (Apple silicon and Intel)
 * **Android:** `NAB-RePumped-<version>-android-arm64-x86_64.apk` (64-bit ARM, and Intel or AMD Chromebooks; a pre-release)
@@ -49,7 +49,7 @@ The first start downloads OldUnreal's 469e patch for macOS (about 94 MB), builds
 
 ### Android
 
-Android 10 or newer on 64-bit ARM, or an Intel or AMD Chromebook; OpenGL ES 3 for the GPU renderers. Install the APK, copy the original's `System`, `Maps`, `Sounds`, `Textures` and `Help` folders (and `Music`) to the device (by default `/sdcard/NerfArenaBlast`), start the app and point it at the folder (**Choose folder...**; it asks for "All files access" so it can read it). The engine comes with the app.
+Android 10 or newer on 64-bit ARM, or an Intel or AMD Chromebook; OpenGL ES 3 for the GPU renderers. Install the APK, copy the original's `System`, `Maps`, `Sounds`, `Textures` and `Help` folders (and `Music`) to the device (by default `/sdcard/NerfArenaBlast`), start the app and point it at the folder (**Choose folder...**; it asks for "All files access" so it can read it). The first **Play** asks before it downloads OldUnreal's 469e patch for Linux (about 71 MB, once), checks it and unpacks the engine into the app's storage (about 20 MB); the download is deleted afterwards and continues where it stopped if it's interrupted. Text fields, such as the player name of a new game, bring up the on-screen keyboard when no keyboard is connected.
 
 ### RecompLauncher
 
@@ -63,4 +63,4 @@ The Windows, Linux and macOS downloads carry a `recomplauncher.json`, so [Recomp
 
 ## Licences
 
-The port's own work is under `LICENSE` (noncommercial, attribution). OldUnreal's patch keeps its own terms; its notices arrive with the download, and are in the Android app (Setup, Licenses) with those of the libraries it carries. The renderer and engine sources we build carry their own licenses, which travel with them. `RecompSaveDoor.java` in the Android app is from RecompLauncher (MIT, the notice is in the file). No game content belongs in this repository, ever: not the original's files, and not anything made from them.
+The port's own work is under `LICENSE` (noncommercial, attribution). OldUnreal's patch keeps its own terms; its notices arrive with the download; the Android app shows them (Setup, Licenses) with those of the libraries it carries. The renderer and engine sources we build carry their own licenses, which travel with them. `RecompSaveDoor.java` in the Android app is from RecompLauncher (MIT, the notice is in the file). No game content belongs in this repository, ever: not the original's files, and not anything made from them.
